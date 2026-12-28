@@ -3,86 +3,366 @@ namespace galnetops
 @derive(Copy, Eq, Show)
 pub enum CarbonMode { Dark, Light }
 
+@derive(Copy, Eq, Show)
+pub enum ThemeId { DeepSpace, Daybreak, EliteClassic, Nebula, Frontier, Guardian }
+
 @derive(Copy, Eq)
 pub struct CarbonTheme {
+    pub id: ThemeId,
     pub mode: CarbonMode,
     pub background: ui.Color,
     pub layer_01: ui.Color,
     pub layer_02: ui.Color,
+    pub layer_03: ui.Color,
     pub border_subtle: ui.Color,
     pub border_strong: ui.Color,
     pub text_primary: ui.Color,
     pub text_secondary: ui.Color,
+    pub icon_primary: ui.Color,
+    pub icon_secondary: ui.Color,
     pub interactive: ui.Color,
     pub interactive_hover: ui.Color,
+    pub button_primary: ui.Color,
+    pub link_primary: ui.Color,
+    pub focus: ui.Color,
+    pub text_on_color: ui.Color,
+    pub secondary_accent: ui.Color,
+    pub hover: ui.Color,
+    pub active: ui.Color,
+    pub selected: ui.Color,
+    pub disabled: ui.Color,
     pub info: ui.Color,
     pub success: ui.Color,
     pub warning: ui.Color,
     pub error: ui.Color,
+    pub neutral: ui.Color,
+    pub celestial: ui.Color,
+    pub geological: ui.Color,
+    pub biological: ui.Color,
+    pub atmospheric: ui.Color,
+    pub anomalies: ui.Color,
+    pub artificial: ui.Color,
 }
 
 pub fn carbon_rgb(hex: u32) -> ui.Color {
     ui.Color.from_rgb(hex, 1.0)
 }
 
-pub fn carbon_dark() -> CarbonTheme {
+pub fn theme_deep_space() -> CarbonTheme {
     CarbonTheme {
+        id: .DeepSpace,
         mode: .Dark,
-        background: carbon_rgb(0x161616),
-        layer_01: carbon_rgb(0x262626),
-        layer_02: carbon_rgb(0x393939),
-        border_subtle: carbon_rgb(0x393939),
-        border_strong: carbon_rgb(0x6f6f6f),
-        text_primary: carbon_rgb(0xf4f4f4),
-        text_secondary: carbon_rgb(0xc6c6c6),
-        interactive: carbon_rgb(0x0f62fe),
-        interactive_hover: carbon_rgb(0x0353e9),
+        background: carbon_rgb(0x0b111b),
+        layer_01: carbon_rgb(0x131d2b),
+        layer_02: carbon_rgb(0x1d2a3b),
+        layer_03: carbon_rgb(0x29394d),
+        border_subtle: carbon_rgb(0x33465c),
+        border_strong: carbon_rgb(0x4a627c),
+        text_primary: carbon_rgb(0xe6edf5),
+        text_secondary: carbon_rgb(0xa0b1c5),
+        icon_primary: carbon_rgb(0xe6edf5),
+        icon_secondary: carbon_rgb(0xa0b1c5),
+        interactive: carbon_rgb(0x56bfe8),
+        interactive_hover: carbon_rgb(0x3aa8d4),
+        button_primary: carbon_rgb(0x56bfe8),
+        link_primary: carbon_rgb(0x56bfe8),
+        focus: carbon_rgb(0x56bfe8),
+        text_on_color: carbon_rgb(0x08141c),
+        secondary_accent: carbon_rgb(0x819bb5),
+        hover: carbon_rgb(0x243448),
+        active: carbon_rgb(0x2c4058),
+        selected: carbon_rgb(0x1d2a3b),
+        disabled: carbon_rgb(0x5c6d80),
         info: carbon_rgb(0x4589ff),
         success: carbon_rgb(0x42be65),
         warning: carbon_rgb(0xf1c21b),
         error: carbon_rgb(0xfa4d56),
+        neutral: carbon_rgb(0x8d8d8d),
+        celestial: carbon_rgb(0x78a9ff),
+        geological: carbon_rgb(0xd4a76a),
+        biological: carbon_rgb(0x69c28f),
+        atmospheric: carbon_rgb(0x64c8d8),
+        anomalies: carbon_rgb(0xbe95ff),
+        artificial: carbon_rgb(0xa8b3c2),
     }
 }
 
-pub fn carbon_light() -> CarbonTheme {
+pub fn theme_daybreak() -> CarbonTheme {
     CarbonTheme {
+        id: .Daybreak,
         mode: .Light,
-        background: carbon_rgb(0xffffff),
-        layer_01: carbon_rgb(0xf4f4f4),
-        layer_02: carbon_rgb(0xe0e0e0),
-        border_subtle: carbon_rgb(0xe0e0e0),
-        border_strong: carbon_rgb(0x8d8d8d),
-        text_primary: carbon_rgb(0x161616),
-        text_secondary: carbon_rgb(0x525252),
-        interactive: carbon_rgb(0x0f62fe),
-        interactive_hover: carbon_rgb(0x0353e9),
+        background: carbon_rgb(0xf1f5f9),
+        layer_01: carbon_rgb(0xffffff),
+        layer_02: carbon_rgb(0xe5ecf3),
+        layer_03: carbon_rgb(0xffffff),
+        border_subtle: carbon_rgb(0xb8c6d5),
+        border_strong: carbon_rgb(0x8aa0b5),
+        text_primary: carbon_rgb(0x17283b),
+        text_secondary: carbon_rgb(0x506176),
+        icon_primary: carbon_rgb(0x17283b),
+        icon_secondary: carbon_rgb(0x506176),
+        interactive: carbon_rgb(0x17689d),
+        interactive_hover: carbon_rgb(0x12557f),
+        button_primary: carbon_rgb(0x17689d),
+        link_primary: carbon_rgb(0x17689d),
+        focus: carbon_rgb(0x17689d),
+        text_on_color: carbon_rgb(0xffffff),
+        secondary_accent: carbon_rgb(0x456780),
+        hover: carbon_rgb(0xd7e2ec),
+        active: carbon_rgb(0xc9d6e3),
+        selected: carbon_rgb(0xe5ecf3),
+        disabled: carbon_rgb(0x8a97a6),
         info: carbon_rgb(0x0043ce),
-        success: carbon_rgb(0x24a148),
-        warning: carbon_rgb(0xf1c21b),
+        success: carbon_rgb(0x198038),
+        warning: carbon_rgb(0x8e6a00),
         error: carbon_rgb(0xda1e28),
+        neutral: carbon_rgb(0x6f6f6f),
+        celestial: carbon_rgb(0x1d4f91),
+        geological: carbon_rgb(0x7a5420),
+        biological: carbon_rgb(0x1f6b45),
+        atmospheric: carbon_rgb(0x0e6674),
+        anomalies: carbon_rgb(0x5b3a9a),
+        artificial: carbon_rgb(0x3d4a5c),
     }
 }
 
-pub fn carbon_theme(mode: CarbonMode) -> CarbonTheme {
-    match mode {
-        .Dark => carbon_dark(),
-        .Light => carbon_light(),
+pub fn theme_elite_classic() -> CarbonTheme {
+    CarbonTheme {
+        id: .EliteClassic,
+        mode: .Dark,
+        background: carbon_rgb(0x080808),
+        layer_01: carbon_rgb(0x151310),
+        layer_02: carbon_rgb(0x241c14),
+        layer_03: carbon_rgb(0x33281c),
+        border_subtle: carbon_rgb(0x523821),
+        border_strong: carbon_rgb(0x7a5430),
+        text_primary: carbon_rgb(0xffe7cc),
+        text_secondary: carbon_rgb(0xc5a88a),
+        icon_primary: carbon_rgb(0xffe7cc),
+        icon_secondary: carbon_rgb(0xc5a88a),
+        interactive: carbon_rgb(0xff8c00),
+        interactive_hover: carbon_rgb(0xe07a00),
+        button_primary: carbon_rgb(0xff8c00),
+        link_primary: carbon_rgb(0xff8c00),
+        focus: carbon_rgb(0xff8c00),
+        text_on_color: carbon_rgb(0x16100a),
+        secondary_accent: carbon_rgb(0xffbd66),
+        hover: carbon_rgb(0x2e2418),
+        active: carbon_rgb(0x3a2c1c),
+        selected: carbon_rgb(0x241c14),
+        disabled: carbon_rgb(0x7a6a58),
+        info: carbon_rgb(0x4589ff),
+        success: carbon_rgb(0x42be65),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xfa4d56),
+        neutral: carbon_rgb(0x8d8d8d),
+        celestial: carbon_rgb(0x78a9ff),
+        geological: carbon_rgb(0xd4a76a),
+        biological: carbon_rgb(0x69c28f),
+        atmospheric: carbon_rgb(0x64c8d8),
+        anomalies: carbon_rgb(0xbe95ff),
+        artificial: carbon_rgb(0xa8b3c2),
+    }
+}
+
+pub fn theme_nebula() -> CarbonTheme {
+    CarbonTheme {
+        id: .Nebula,
+        mode: .Dark,
+        background: carbon_rgb(0x100d1d),
+        layer_01: carbon_rgb(0x1b162b),
+        layer_02: carbon_rgb(0x29213d),
+        layer_03: carbon_rgb(0x3a3054),
+        border_subtle: carbon_rgb(0x483960),
+        border_strong: carbon_rgb(0x6a5688),
+        text_primary: carbon_rgb(0xf0eafb),
+        text_secondary: carbon_rgb(0xb9accf),
+        icon_primary: carbon_rgb(0xf0eafb),
+        icon_secondary: carbon_rgb(0xb9accf),
+        interactive: carbon_rgb(0xb49aff),
+        interactive_hover: carbon_rgb(0x9b7eef),
+        button_primary: carbon_rgb(0xb49aff),
+        link_primary: carbon_rgb(0xb49aff),
+        focus: carbon_rgb(0xb49aff),
+        text_on_color: carbon_rgb(0x171023),
+        secondary_accent: carbon_rgb(0xd78acd),
+        hover: carbon_rgb(0x322848),
+        active: carbon_rgb(0x3d3258),
+        selected: carbon_rgb(0x29213d),
+        disabled: carbon_rgb(0x7a6e90),
+        info: carbon_rgb(0x4589ff),
+        success: carbon_rgb(0x42be65),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xfa4d56),
+        neutral: carbon_rgb(0x8d8d8d),
+        celestial: carbon_rgb(0x78a9ff),
+        geological: carbon_rgb(0xd4a76a),
+        biological: carbon_rgb(0x69c28f),
+        atmospheric: carbon_rgb(0x64c8d8),
+        anomalies: carbon_rgb(0xbe95ff),
+        artificial: carbon_rgb(0xa8b3c2),
+    }
+}
+
+pub fn theme_frontier() -> CarbonTheme {
+    CarbonTheme {
+        id: .Frontier,
+        mode: .Dark,
+        background: carbon_rgb(0x111916),
+        layer_01: carbon_rgb(0x1b2822),
+        layer_02: carbon_rgb(0x293a31),
+        layer_03: carbon_rgb(0x3a4f44),
+        border_subtle: carbon_rgb(0x40594b),
+        border_strong: carbon_rgb(0x5d7a68),
+        text_primary: carbon_rgb(0xe5ede5),
+        text_secondary: carbon_rgb(0xa8bbae),
+        icon_primary: carbon_rgb(0xe5ede5),
+        icon_secondary: carbon_rgb(0xa8bbae),
+        interactive: carbon_rgb(0x91c5a0),
+        interactive_hover: carbon_rgb(0x74b086),
+        button_primary: carbon_rgb(0x91c5a0),
+        link_primary: carbon_rgb(0x91c5a0),
+        focus: carbon_rgb(0x91c5a0),
+        text_on_color: carbon_rgb(0x102018),
+        secondary_accent: carbon_rgb(0xd0af76),
+        hover: carbon_rgb(0x31463b),
+        active: carbon_rgb(0x3c5548),
+        selected: carbon_rgb(0x293a31),
+        disabled: carbon_rgb(0x6f8276),
+        info: carbon_rgb(0x4589ff),
+        success: carbon_rgb(0x42be65),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xfa4d56),
+        neutral: carbon_rgb(0x8d8d8d),
+        celestial: carbon_rgb(0x78a9ff),
+        geological: carbon_rgb(0xd4a76a),
+        biological: carbon_rgb(0x69c28f),
+        atmospheric: carbon_rgb(0x64c8d8),
+        anomalies: carbon_rgb(0xbe95ff),
+        artificial: carbon_rgb(0xa8b3c2),
+    }
+}
+
+pub fn theme_guardian() -> CarbonTheme {
+    CarbonTheme {
+        id: .Guardian,
+        mode: .Dark,
+        background: carbon_rgb(0x081719),
+        layer_01: carbon_rgb(0x102629),
+        layer_02: carbon_rgb(0x193639),
+        layer_03: carbon_rgb(0x25484c),
+        border_subtle: carbon_rgb(0x305356),
+        border_strong: carbon_rgb(0x4a7578),
+        text_primary: carbon_rgb(0xddf5f2),
+        text_secondary: carbon_rgb(0x91b7b8),
+        icon_primary: carbon_rgb(0xddf5f2),
+        icon_secondary: carbon_rgb(0x91b7b8),
+        interactive: carbon_rgb(0x4ddfd0),
+        interactive_hover: carbon_rgb(0x2fc4b6),
+        button_primary: carbon_rgb(0x4ddfd0),
+        link_primary: carbon_rgb(0x4ddfd0),
+        focus: carbon_rgb(0x4ddfd0),
+        text_on_color: carbon_rgb(0x08201e),
+        secondary_accent: carbon_rgb(0x85a9d6),
+        hover: carbon_rgb(0x1f4246),
+        active: carbon_rgb(0x275055),
+        selected: carbon_rgb(0x193639),
+        disabled: carbon_rgb(0x5f7e80),
+        info: carbon_rgb(0x4589ff),
+        success: carbon_rgb(0x42be65),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xfa4d56),
+        neutral: carbon_rgb(0x8d8d8d),
+        celestial: carbon_rgb(0x78a9ff),
+        geological: carbon_rgb(0xd4a76a),
+        biological: carbon_rgb(0x69c28f),
+        atmospheric: carbon_rgb(0x64c8d8),
+        anomalies: carbon_rgb(0xbe95ff),
+        artificial: carbon_rgb(0xa8b3c2),
+    }
+}
+
+pub fn carbon_dark() -> CarbonTheme { theme_deep_space() }
+pub fn carbon_light() -> CarbonTheme { theme_daybreak() }
+
+pub fn carbon_theme(id: ThemeId) -> CarbonTheme {
+    match id {
+        .DeepSpace => theme_deep_space(),
+        .Daybreak => theme_daybreak(),
+        .EliteClassic => theme_elite_classic(),
+        .Nebula => theme_nebula(),
+        .Frontier => theme_frontier(),
+        .Guardian => theme_guardian(),
+    }
+}
+
+pub fn theme_mode(id: ThemeId) -> CarbonMode {
+    if id is .Daybreak { .Light } else { .Dark }
+}
+
+pub fn theme_setting_name(id: ThemeId) -> str {
+    match id {
+        .DeepSpace => "deep-space",
+        .Daybreak => "daybreak",
+        .EliteClassic => "elite-classic",
+        .Nebula => "nebula",
+        .Frontier => "frontier",
+        .Guardian => "guardian",
+    }
+}
+
+pub fn theme_label(id: ThemeId) -> str {
+    match id {
+        .DeepSpace => "Deep Space",
+        .Daybreak => "Daybreak",
+        .EliteClassic => "Elite Classic",
+        .Nebula => "Nebula",
+        .Frontier => "Frontier",
+        .Guardian => "Guardian",
+    }
+}
+
+pub fn theme_from_setting(value: str) -> ThemeId {
+    let key = ascii_lower(value.trim())
+    match key {
+        "daybreak" => .Daybreak,
+        "light" => .Daybreak,
+        "elite-classic" => .EliteClassic,
+        "elite classic" => .EliteClassic,
+        "nebula" => .Nebula,
+        "frontier" => .Frontier,
+        "guardian" => .Guardian,
+        "deep-space" => .DeepSpace,
+        "deep space" => .DeepSpace,
+        "dark" => .DeepSpace,
+        _ => .DeepSpace,
+    }
+}
+
+pub fn next_theme(id: ThemeId) -> ThemeId {
+    match id {
+        .DeepSpace => .Daybreak,
+        .Daybreak => .EliteClassic,
+        .EliteClassic => .Nebula,
+        .Nebula => .Frontier,
+        .Frontier => .Guardian,
+        .Guardian => .DeepSpace,
     }
 }
 
 pub fn carbon_mode_name(mode: CarbonMode) -> str {
     match mode {
-        .Dark => "dark",
-        .Light => "light",
+        .Dark => "deep-space",
+        .Light => "daybreak",
     }
 }
 
 pub fn carbon_mode_from_setting(value: str) -> CarbonMode {
-    if ascii_lower(value) == "light" { .Light } else { .Dark }
+    theme_mode(theme_from_setting(value))
 }
 
-pub fn kit_mode(mode: CarbonMode) -> ui.tokens.Theme {
-    match mode {
+pub fn kit_mode(id: ThemeId) -> ui.tokens.Theme {
+    match theme_mode(id) {
         .Dark => .Dark,
         .Light => .Light,
     }
@@ -123,12 +403,12 @@ pub fn carbon_label(t: CarbonTheme) -> ui.Style {
 }
 
 pub fn carbon_button(t: CarbonTheme, primary: bool) -> ui.Style {
-    let bg = if primary { t.interactive } else { t.layer_02 }
-    let fg = if primary { carbon_rgb(0xffffff) } else { t.text_primary }
+    let bg = if primary { t.button_primary } else { t.layer_02 }
+    let fg = if primary { t.text_on_color } else { t.text_primary }
     ui.Style {
         bg: .Some(bg),
         color: .Some(fg),
-        hover_bg: .Some(if primary { t.interactive_hover } else { t.border_strong }),
+        hover_bg: .Some(if primary { t.interactive_hover } else { t.hover }),
         border_w: 1.0,
         border: .Some(if primary { t.interactive } else { t.border_strong }),
         radius: 0.0,
@@ -143,6 +423,12 @@ pub fn carbon_badge(t: CarbonTheme, tone: str) -> ui.Style {
         "warning" => t.warning,
         "info" => t.info,
         "error" => t.error,
+        "celestial" => t.celestial,
+        "geological" => t.geological,
+        "biological" => t.biological,
+        "atmospheric" => t.atmospheric,
+        "anomalies" => t.anomalies,
+        "artificial" => t.artificial,
         _ => t.text_primary,
     }
     ui.Style {
@@ -170,9 +456,9 @@ pub fn carbon_notice(t: CarbonTheme) -> ui.Style {
 
 pub fn carbon_tab(t: CarbonTheme, active: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(if active { t.layer_02 } else { t.layer_01 }),
+        bg: .Some(if active { t.selected } else { t.layer_01 }),
         color: .Some(if active { t.text_primary } else { t.text_secondary }),
-        hover_bg: .Some(t.layer_02),
+        hover_bg: .Some(t.hover),
         border_w: 1.0,
         border: .Some(if active { t.interactive } else { t.border_subtle }),
         radius: 0.0,

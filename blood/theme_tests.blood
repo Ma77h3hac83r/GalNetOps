@@ -1,0 +1,111 @@
+namespace galnetops
+
+fn assert_core(t: CarbonTheme, bg: u32, l1: u32, l2: u32, border: u32, text: u32, text2: u32, accent: u32, on_accent: u32, secondary: u32) {
+    assert t.background == carbon_rgb(bg)
+    assert t.layer_01 == carbon_rgb(l1)
+    assert t.layer_02 == carbon_rgb(l2)
+    assert t.border_subtle == carbon_rgb(border)
+    assert t.text_primary == carbon_rgb(text)
+    assert t.text_secondary == carbon_rgb(text2)
+    assert t.icon_primary == carbon_rgb(text)
+    assert t.icon_secondary == carbon_rgb(text2)
+    assert t.interactive == carbon_rgb(accent)
+    assert t.button_primary == carbon_rgb(accent)
+    assert t.link_primary == carbon_rgb(accent)
+    assert t.focus == carbon_rgb(accent)
+    assert t.text_on_color == carbon_rgb(on_accent)
+    assert t.secondary_accent == carbon_rgb(secondary)
+}
+
+test "six themes expose exact palette tokens and modes" {
+    let deep = theme_deep_space()
+    assert deep.mode is .Dark
+    assert_core(deep, 0x0b111b, 0x131d2b, 0x1d2a3b, 0x33465c, 0xe6edf5, 0xa0b1c5, 0x56bfe8, 0x08141c, 0x819bb5)
+    assert deep.layer_03 == carbon_rgb(0x29394d)
+
+    let day = theme_daybreak()
+    assert day.mode is .Light
+    assert_core(day, 0xf1f5f9, 0xffffff, 0xe5ecf3, 0xb8c6d5, 0x17283b, 0x506176, 0x17689d, 0xffffff, 0x456780)
+    assert day.layer_03 == carbon_rgb(0xffffff)
+
+    let elite = theme_elite_classic()
+    assert elite.mode is .Dark
+    assert_core(elite, 0x080808, 0x151310, 0x241c14, 0x523821, 0xffe7cc, 0xc5a88a, 0xff8c00, 0x16100a, 0xffbd66)
+
+    let nebula = theme_nebula()
+    assert nebula.mode is .Dark
+    assert_core(nebula, 0x100d1d, 0x1b162b, 0x29213d, 0x483960, 0xf0eafb, 0xb9accf, 0xb49aff, 0x171023, 0xd78acd)
+
+    let frontier = theme_frontier()
+    assert frontier.mode is .Dark
+    assert_core(frontier, 0x111916, 0x1b2822, 0x293a31, 0x40594b, 0xe5ede5, 0xa8bbae, 0x91c5a0, 0x102018, 0xd0af76)
+
+    let guardian = theme_guardian()
+    assert guardian.mode is .Dark
+    assert_core(guardian, 0x081719, 0x102629, 0x193639, 0x305356, 0xddf5f2, 0x91b7b8, 0x4ddfd0, 0x08201e, 0x85a9d6)
+}
+
+test "scientific and semantic colors follow dark and light modes" {
+    let deep = theme_deep_space()
+    assert deep.celestial == carbon_rgb(0x78a9ff)
+    assert deep.geological == carbon_rgb(0xd4a76a)
+    assert deep.biological == carbon_rgb(0x69c28f)
+    assert deep.atmospheric == carbon_rgb(0x64c8d8)
+    assert deep.anomalies == carbon_rgb(0xbe95ff)
+    assert deep.artificial == carbon_rgb(0xa8b3c2)
+    assert deep.success == carbon_rgb(0x42be65)
+    assert deep.warning == carbon_rgb(0xf1c21b)
+    assert deep.error == carbon_rgb(0xfa4d56)
+    assert deep.info == carbon_rgb(0x4589ff)
+    assert deep.neutral == carbon_rgb(0x8d8d8d)
+
+    let elite = theme_elite_classic()
+    assert elite.celestial == deep.celestial
+    assert elite.biological == deep.biological
+
+    let day = theme_daybreak()
+    assert day.celestial == carbon_rgb(0x1d4f91)
+    assert day.geological == carbon_rgb(0x7a5420)
+    assert day.biological == carbon_rgb(0x1f6b45)
+    assert day.atmospheric == carbon_rgb(0x0e6674)
+    assert day.anomalies == carbon_rgb(0x5b3a9a)
+    assert day.artificial == carbon_rgb(0x3d4a5c)
+    assert day.success == carbon_rgb(0x198038)
+    assert day.warning == carbon_rgb(0x8e6a00)
+    assert day.error == carbon_rgb(0xda1e28)
+    assert day.info == carbon_rgb(0x0043ce)
+    assert day.neutral == carbon_rgb(0x6f6f6f)
+}
+
+test "legacy theme settings migrate and persist" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
+        assert theme_from_setting("dark") is .DeepSpace
+        assert theme_from_setting("light") is .Daybreak
+        assert theme_from_setting("elite-classic") is .EliteClassic
+        assert theme_setting_name(.Guardian) == "guardian"
+        put_setting("theme", "dark")?
+        let s = UiState.blank("memory")
+        load_ui_state(mut s)?
+        assert s.theme is .DeepSpace
+        assert (get_setting("theme")? ?? "") == "deep-space"
+        put_setting("theme", "light")?
+        load_ui_state(mut s)?
+        assert s.theme is .Daybreak
+        assert (get_setting("theme")? ?? "") == "daybreak"
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .SetTheme("nebula"), mut cmds)
+        assert s.theme is .Nebula
+        assert (get_setting("theme")? ?? "") == "nebula"
+        let fresh = UiState.blank("memory")
+        assert fresh.theme is .DeepSpace
+        scene_step_theme(s)
+    }
+}
+
+fn scene_step_theme(s: UiState) {
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}

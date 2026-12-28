@@ -55,7 +55,7 @@ pub struct Waypoint {
 
 pub struct UiState {
     pub tab: u64,
-    pub theme: CarbonMode,
+    pub theme: ThemeId,
     pub setup_open: bool,
     pub commander: str,
     pub system_name: str,
@@ -171,7 +171,7 @@ pub fn make_vlist(count: u64, row_pt: f32) -> ui.VList {
 pub fn UiState.blank(db_path: str) -> UiState {
     UiState {
         tab: 0,
-        theme: .Dark,
+        theme: .DeepSpace,
         setup_open: true,
         commander: "",
         system_name: "",
@@ -303,7 +303,13 @@ fn body_type_names(bodies: Vec<BodyDetailRow>) -> Vec<str> {
 }
 
 pub fn load_ui_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
-    s.theme = carbon_mode_from_setting(setting_or("theme", "dark")?)
+    let theme_raw = setting_or("theme", "deep-space")?
+    s.theme = theme_from_setting(theme_raw.clone())
+    let canonical = theme_setting_name(s.theme)
+    if theme_raw != canonical {
+        let saved: Option<()> = try put_setting("theme", canonical)
+        let _ = saved
+    }
     s.journal_path = setting_or("journal_path", "")?
     s.setup_open = s.journal_path.trim().is_empty()
     s.commander = setting_or("commander", "")?

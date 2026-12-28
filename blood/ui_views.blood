@@ -19,8 +19,10 @@ fn draw_header(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
     let st = v.style(carbon_header(t))
     v.col("header", ui.Box { gap: 8.0, style: st }) { mut v =>
         v.row("brand", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-            let title = v.style(ui.Style { color: .Some(t.text_primary), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
-            v.text("title", "GalNetOps", title)
+            let brand = v.style(ui.Style { color: .Some(t.text_primary), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+            let ops = v.style(ui.Style { color: .Some(t.interactive), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+            v.text("title-galnet", "GalNet", brand)
+            v.text("title-ops", "Ops", ops)
             v.spacer("grow", .Fill, .Fixed { pt: 0.0 })
             let status = if s.commander.is_empty() { "No commander" } else { s.commander.clone() }
             let sys = if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }
@@ -32,8 +34,8 @@ fn draw_header(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 carbon_btn(mut v, t, "jump-active", "Active", true, .JumpActive)
                 ui.kit.tooltip(mut v, "jump-tip", "Jump back to the active system", kit_mode(s.theme))
             }
-            carbon_btn(mut v, t, "theme", if s.theme is .Dark { "Light" } else { "Dark" }, false, .ToggleTheme)
-            ui.kit.tooltip(mut v, "theme-tip", "Switch Carbon theme", kit_mode(s.theme))
+            carbon_btn(mut v, t, "theme", theme_label(s.theme), false, .ToggleTheme)
+            ui.kit.tooltip(mut v, "theme-tip", "Cycle theme", kit_mode(s.theme))
         }
         v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
             let labels = tab_labels()
@@ -431,9 +433,17 @@ fn draw_settings(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 carbon_btn(mut v, t, "cand-${i}", s.candidates[i].clone(), false, .UseCandidate(i))
             }
             section(mut v, t, "appear", "APPEARANCE")
-            v.row("theme-row", ui.Box { gap: 6.0 }) { mut v =>
-                carbon_btn(mut v, t, "dark", "Dark", s.theme is .Dark, .SetTheme("dark"))
-                carbon_btn(mut v, t, "light", "Light", s.theme is .Light, .SetTheme("light"))
+            section(mut v, t, "brand-themes", "BRAND")
+            v.row("theme-brand", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "deep-space", "Deep Space", s.theme is .DeepSpace, .SetTheme("deep-space"))
+                carbon_btn(mut v, t, "daybreak", "Daybreak", s.theme is .Daybreak, .SetTheme("daybreak"))
+            }
+            section(mut v, t, "spec-themes", "SPECIALTY")
+            v.row("theme-spec", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "elite-classic", "Elite Classic", s.theme is .EliteClassic, .SetTheme("elite-classic"))
+                carbon_btn(mut v, t, "nebula", "Nebula", s.theme is .Nebula, .SetTheme("nebula"))
+                carbon_btn(mut v, t, "frontier", "Frontier", s.theme is .Frontier, .SetTheme("frontier"))
+                carbon_btn(mut v, t, "guardian", "Guardian", s.theme is .Guardian, .SetTheme("guardian"))
             }
             section(mut v, t, "edsm", "EDSM")
             v.row("edsm-row", ui.Box { gap: 6.0 }) { mut v =>

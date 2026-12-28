@@ -22,15 +22,16 @@ fn seeded_state() -> UiState needs { std.sys.Fs, std.sys.Clock, sql.Db } fails {
 test "carbon themes expose the specified tokens" {
     let dark = carbon_dark()
     let light = carbon_light()
-    assert dark.background == carbon_rgb(0x161616)
-    assert dark.layer_01 == carbon_rgb(0x262626)
-    assert dark.interactive == carbon_rgb(0x0f62fe)
+    assert dark.background == carbon_rgb(0x0b111b)
+    assert dark.layer_01 == carbon_rgb(0x131d2b)
+    assert dark.interactive == carbon_rgb(0x56bfe8)
     assert dark.error == carbon_rgb(0xfa4d56)
-    assert light.background == carbon_rgb(0xffffff)
-    assert light.layer_01 == carbon_rgb(0xf4f4f4)
-    assert light.text_primary == carbon_rgb(0x161616)
+    assert light.background == carbon_rgb(0xf1f5f9)
+    assert light.layer_01 == carbon_rgb(0xffffff)
+    assert light.text_primary == carbon_rgb(0x17283b)
     assert light.error == carbon_rgb(0xda1e28)
-    assert carbon_mode_from_setting("light") is .Light
+    assert theme_from_setting("light") is .Daybreak
+    assert theme_from_setting("dark") is .DeepSpace
 }
 
 test "headless shell draws setup wizard and six tabs" {
@@ -49,13 +50,13 @@ test "theme toggle and tab selection update state" {
         s.setup_open = false
         let cmds = ui.Cmds.new<Msg>()
         on(mut s, .ToggleTheme, mut cmds)
-        assert s.theme is .Light
-        assert (get_setting("theme")? ?? "") == "light"
+        assert s.theme is .Daybreak
+        assert (get_setting("theme")? ?? "") == "daybreak"
         on(mut s, .Pick(4), mut cmds)
         assert tab_from_index(s.tab) is .Codex
         scene_step(s)
         on(mut s, .SetTheme("dark"), mut cmds)
-        assert s.theme is .Dark
+        assert s.theme is .DeepSpace
         scene_step(s)
     }
 }
@@ -158,11 +159,11 @@ test "settings persist theme journal path and edsm flags" {
         let s = UiState.blank("memory")
         let cmds = ui.Cmds.new<Msg>()
         on(mut s, .JournalPath("/tmp/journals"), mut cmds)
-        on(mut s, .SetTheme("light"), mut cmds)
+        on(mut s, .SetTheme("daybreak"), mut cmds)
         on(mut s, .ToggleEdsm, mut cmds)
         on(mut s, .ToggleSpoiler, mut cmds)
         assert (get_setting("journal_path")? ?? "") == "/tmp/journals"
-        assert (get_setting("theme")? ?? "") == "light"
+        assert (get_setting("theme")? ?? "") == "daybreak"
         assert (get_setting("edsm_enabled")? ?? "") == "0"
         assert (get_setting("edsm_spoiler_free")? ?? "") == "1"
         on(mut s, .AskClear, mut cmds)

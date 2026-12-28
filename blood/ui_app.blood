@@ -182,12 +182,12 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
     match msg {
         .Pick(i) => s.tab = i,
         .ToggleTheme => {
-            s.theme = if s.theme is .Dark { .Light } else { .Dark }
-            save_setting(s, "theme", carbon_mode_name(s.theme))
+            s.theme = next_theme(s.theme)
+            save_setting(s, "theme", theme_setting_name(s.theme))
         },
         .SetTheme(mode) => {
-            s.theme = carbon_mode_from_setting(mode)
-            save_setting(s, "theme", carbon_mode_name(s.theme))
+            s.theme = theme_from_setting(mode)
+            save_setting(s, "theme", theme_setting_name(s.theme))
         },
         .Search(text) => {
             s.search = text
@@ -402,8 +402,8 @@ pub fn ui_main() -> u8 needs { ui.WindowHost } {
 fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     match msg {
         .Pick(i) => s.tab = i,
-        .ToggleTheme => s.theme = if s.theme is .Dark { .Light } else { .Dark },
-        .SetTheme(mode) => s.theme = carbon_mode_from_setting(mode),
+        .ToggleTheme => s.theme = next_theme(s.theme),
+        .SetTheme(mode) => s.theme = theme_from_setting(mode),
         .OpenSetup => s.setup_open = true,
         .CloseSetup => s.setup_open = false,
         .JumpActive => (),
