@@ -1,0 +1,135 @@
+namespace galnetops
+
+fn read_fixture(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.read_text(fixture_path(name))?
+}
+
+test "parse Fileheader fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("Fileheader.json")?)?
+        assert ev is .Fileheader(_)
+        if ev is .Fileheader(h) {
+            assert h.part == 1
+            assert h.Odyssey
+            assert h.gameversion == "4.0.0.1904"
+        }
+    }
+}
+
+test "parse LoadGame fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("LoadGame.json")?)?
+        if ev is .LoadGame(g) {
+            assert g.Commander == "Ma77rix"
+            assert g.Ship == "Anaconda"
+            assert g.Credits == 100000000
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse FSDJump fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("FSDJump.json")?)?
+        if ev is .FSDJump(j) {
+            assert j.StarSystem == "Sol"
+            assert j.SystemAddress == 10477373803
+            assert j.StarPos.len() == 3
+            assert j.JumpDist > 8.0
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse FSSDiscoveryScan fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("FSSDiscoveryScan.json")?)?
+        if ev is .FSSDiscoveryScan(s) {
+            assert s.BodyCount == 41
+            assert s.SystemName == "Sol"
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse Scan fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("Scan.json")?)?
+        if ev is .Scan(s) {
+            assert s.BodyName == "Earth"
+            assert s.BodyID == 3
+            assert (s.PlanetClass ?? "") == "Earthlike body"
+            assert s.WasDiscovered ?? false
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse SAAScanComplete fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("SAAScanComplete.json")?)?
+        if ev is .SAAScanComplete(s) {
+            assert s.ProbesUsed == 6
+            assert s.EfficiencyTarget == 8
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse ScanOrganic fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("ScanOrganic.json")?)?
+        if ev is .ScanOrganic(s) {
+            assert s.ScanType == "Analyse"
+            assert (s.Species_Localised ?? "") == "Bacterium Aurasus"
+            assert s.Body == 3
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse CodexEntry fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("CodexEntry.json")?)?
+        if ev is .CodexEntry(c) {
+            assert c.EntryID == 12345
+            assert c.IsNewEntry
+            assert (c.VoucherAmount ?? 0) == 100000
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse NavRoute fixture" {
+    provide { std.sys.Host } {
+        let ev = parse_line(read_fixture("NavRoute.json")?)?
+        if ev is .NavRoute(r) {
+            let hops = r.Route ?? []
+            assert hops.len() == 2
+            assert hops[1].StarSystem == "Alpha Centauri"
+        } else {
+            assert false
+        }
+    }
+}
+
+test "parse sample journal jsonl" {
+    provide { std.sys.Host } {
+        let events = parse_journal(read_fixture("sample.journal.jsonl")?)?
+        assert events.len() == 9
+        assert events[0] is .Fileheader(_)
+        assert events[8] is .NavRoute(_)
+    }
+}
+
+test "unknown event stays Other" {
+    let ev = parse_line(r#"{"timestamp":"t","event":"Music","MusicTrack":"Exploration"}"#)?
+    assert ev is .Other { .. }
+}

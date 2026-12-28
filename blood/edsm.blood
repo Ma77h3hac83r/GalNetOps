@@ -1,0 +1,58 @@
+namespace galnetops
+
+pub const EDSM_SOL_URL: str = "https://www.edsm.net/api-v1/system?systemName=Sol&showInformation=1&showCoordinates=1"
+pub const EDSM_MAX_BYTES: u64 = 65536
+pub const EDSM_TIMEOUT_MS: u64 = 15000
+
+@derive(std.Json, Eq, Show)
+pub struct EdsmCoords {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct EdsmInformation {
+    pub allegiance: Option<str>,
+    pub government: Option<str>,
+    pub faction: Option<str>,
+    pub factionState: Option<str>,
+    pub population: Option<i64>,
+    pub security: Option<str>,
+    pub economy: Option<str>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct EdsmSystem {
+    pub name: str,
+    pub id: Option<i64>,
+    pub id64: Option<i64>,
+    pub coords: Option<EdsmCoords>,
+    pub coordsLocked: Option<bool>,
+    pub requirePermit: Option<bool>,
+    pub information: Option<EdsmInformation>,
+}
+
+pub fn edsm_request() -> http.ClientRequest {
+    http.ClientRequest.get(EDSM_SOL_URL)
+        .with_timeout(http.ClientTimeout { connect_ms: 10_000, headers_ms: 10_000, total_ms: EDSM_TIMEOUT_MS, idle_ms: 10_000 })
+        .with_max_response_bytes(EDSM_MAX_BYTES)
+}
+
+pub fn parse_edsm_system(body: str) -> EdsmSystem fails { std.json.Bad } {
+    std.json.decode<EdsmSystem>(body)?
+}
+
+pub fn fetch_edsm_sol_body() -> str needs { http.Client } fails { http.ClientError } {
+    let resp = http.Client.execute(edsm_request())?.filter_status_ok()?
+    resp.text()?
+}
+
+pub fn fetch_edsm_sol() -> EdsmSystem needs { http.Client } fails { http.ClientError, std.json.Bad } {
+    parse_edsm_system(fetch_edsm_sol_body()?)?
+}
+
+/// `pkg/html` encodes and escapes HTML. It does not build a DOM, so EDAstro pages need another parser.
+pub fn html_parser_status() -> str {
+    "pkg/html is an HTML encoder/escaper (decode_entities, sealed Html/Url). It has no DOM query API. pkg/tree_sitter can parse HTML only with a prebuilt .bstb grammar table, and v0.0.25 does not bundle an HTML grammar. Best EDAstro approach: vendor or generate a Tree-sitter HTML table and query tables, or write a purpose-built HTML scanner for the known EDAstro record page shape."
+}

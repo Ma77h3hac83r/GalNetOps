@@ -1,0 +1,56 @@
+namespace galnetops
+
+/// Byte-offset tail of a growing journal file. Incomplete trailing lines stay buffered.
+pub struct Tail {
+    pub path: str,
+    pub offset: u64,
+    pub pending: str,
+}
+
+pub fn Tail.open(move path: str) -> Tail {
+    Tail { path, offset: 0, pending: "" }
+}
+
+/// Read bytes appended since `offset` and return newly completed lines.
+pub fn Tail.read_new(mut t: Tail) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.sys.Fs.read(t.path)?
+    if bytes.len() < t.offset {
+        // File truncated or rotated: restart from the beginning.
+        t.offset = 0
+        t.pending = ""
+    }
+    if bytes.len() == t.offset { return [] }
+    let slice = bytes.view_of()[t.offset..bytes.len()]
+    t.offset = bytes.len()
+    let chunk = std.text.from_utf8_slice(slice)?
+    t.pending.push(chunk)
+    let lines = t.pending.lines()
+    let complete: Vec<str> = []
+    if t.pending.ends_with("\n") {
+        t.pending = ""
+        for line in lines {
+            if !line.is_empty() { complete.push(line.clone()) }
+        }
+        return complete
+    }
+    if lines.len() == 0 { return [] }
+    let last = lines.len() - 1
+    let i: u64 = 0
+    while i < last {
+        if !lines[i].is_empty() { complete.push(lines[i].clone()) }
+        i += 1
+    }
+    t.pending = lines[last].clone()
+    complete
+}
+
+pub fn append_text(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let existing = if std.sys.Fs.exists(path)? { std.sys.Fs.read_text(path)? } else { "" }
+    let next = existing.clone()
+    next.push(text)
+    std.sys.write_text(path, next)?
+}
+
+pub fn is_journal_name(name: str) -> bool {
+    name.starts_with("Journal.") && name.ends_with(".log")
+}

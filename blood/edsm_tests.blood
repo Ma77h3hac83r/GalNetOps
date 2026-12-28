@@ -1,0 +1,59 @@
+namespace galnetops
+
+test "parse stubbed EDSM Sol payload" {
+    let raw = r#"{"name":"Sol","id":27,"id64":10477373803,"coords":{"x":0.0,"y":0.0,"z":0.0},"coordsLocked":true,"requirePermit":false,"information":{"allegiance":"Federation","government":"Democracy","faction":"Mother Gaia","population":22780871782,"security":"High","economy":"Colony"}}"#
+    let sys = parse_edsm_system(raw)?
+    assert sys.name == "Sol"
+    assert sys.id64 is .Some(10477373803)
+    if sys.coords is .Some(c) {
+        assert c.x == 0.0
+    } else {
+        assert false
+    }
+}
+
+test "stubbed HTTPS client applies timeout and size limits" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/api-v1/system", 200, r#"{"name":"Sol","id64":10477373803,"coords":{"x":0.0,"y":0.0,"z":0.0}}"#)
+        let body = try fetch_edsm_sol_body()
+        match body {
+            .Ok(text) => {
+                let sys = parse_edsm_system(text)?
+                assert sys.name == "Sol"
+            },
+            .Err(e) => {
+                let _ = dbg(e.clone())
+                fail e
+            },
+        }
+    }
+}
+
+@tag("live")
+@timeout(ms: 20000)
+test "live HTTPS GET against EDSM Sol" {
+    // Default Client.Host refuses RFC 6890 addresses. This VM resolves www.edsm.net to
+    // 198.18.128.2 (benchmarking range), so the live GET opts into allow_private_ips.
+    provide { std.sys.Host, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
+        let body = try fetch_edsm_sol_body()
+        match body {
+            .Ok(text) => {
+                let sys = parse_edsm_system(text)?
+                assert sys.name == "Sol"
+                assert sys.coords is .Some(_)
+            },
+            .Err(e) => {
+                let _ = dbg(e.clone())
+                fail e
+            },
+        }
+    }
+}
+
+test "html parser status documents encoder-only pkg/html" {
+    let decoded = html.decode_entities("Earth &amp; Sol")
+    assert decoded == "Earth & Sol"
+    let status = html_parser_status()
+    assert status.contains("no DOM")
+    assert status.contains("tree_sitter")
+}

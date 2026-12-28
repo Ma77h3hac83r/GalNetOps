@@ -1,0 +1,75 @@
+namespace galnetops
+
+@derive(Copy, Eq, Show)
+pub enum Tab { Explorer, RouteHistory, RoutePlanner, Statistics, Codex, Settings }
+
+@derive(Copy, Eq)
+pub enum Msg { Pick(u64) }
+
+@derive(Copy)
+pub struct UiState { tab: u64 = 0 }
+
+pub fn tab_labels() -> [str; 6] {
+    ["Explorer", "Route History", "Route Planner", "Statistics", "Codex", "Settings"]
+}
+
+pub fn tab_from_index(i: u64) -> Tab {
+    match i {
+        0 => .Explorer,
+        1 => .RouteHistory,
+        2 => .RoutePlanner,
+        3 => .Statistics,
+        4 => .Codex,
+        _ => .Settings,
+    }
+}
+
+pub fn tab_title(tab: Tab) -> str {
+    match tab {
+        .Explorer => "Explorer",
+        .RouteHistory => "Route History",
+        .RoutePlanner => "Route Planner",
+        .Statistics => "Statistics",
+        .Codex => "Codex",
+        .Settings => "Settings",
+    }
+}
+
+pub fn draw(s: UiState, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(16.0) })
+    v.col("root", ui.Box { h: .Fill, gap: 12.0, style: root }) { mut v =>
+        v.text("title", "GalNetOps", ui.StyleId.none())
+        ui.kit.tabs(mut v, "nav", tab_labels(), s.tab, .Underline, .Dark, { i => .Pick(i) })
+        v.col("body", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+            v.label(tab_title(tab_from_index(s.tab)))
+            match tab_from_index(s.tab) {
+                .Explorer => v.label("System map placeholder — canvas/custom drawing lands in Phase 3"),
+                .RouteHistory => {
+                    v.scroll("history", ui.Box { h: .Fill }) { mut v =>
+                        for i in 0..40u64 {
+                            v.row_ix(i, ui.Box { gap: 8.0 }) { mut v =>
+                                v.label("Jump ${i}")
+                            }
+                        }
+                    }
+                },
+                .RoutePlanner => v.label("Route planner list"),
+                .Statistics => v.label("Statistics charts placeholder — pkg/ui has canvas strokes, not a chart kit"),
+                .Codex => v.label("Codex entries"),
+                .Settings => v.label("Journal path and EDSM settings"),
+            }
+        }
+    }
+}
+
+pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Pick(i) => s.tab = i,
+    }
+    let _ = cmds
+}
+
+pub fn ui_main() -> u8 needs { ui.WindowHost } {
+    ui.app.run("GalNetOps", 960.0, 640.0, UiState {}, draw, on)
+}

@@ -1,0 +1,1 @@
+{ "timestamp":"2026-12-01T18:20:00Z", "event":"ScanOrganic", "ScanType":"Analyse", "Genus":"$Codex_Ent_Bacterial_Genus_Name;", "Genus_Localised":"Bacterium", "Species":"$Codex_Ent_Bacterial_01_Name;", "Species_Localised":"Bacterium Aurasus", "Variant":"$Codex_Ent_Bacterial_01_Lime_Name;", "Variant_Localised":"Bacterium Aurasus - Lime", "SystemAddress":10477373803, "Body":3 }

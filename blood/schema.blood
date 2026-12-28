@@ -1,0 +1,293 @@
+namespace galnetops
+
+/// Fresh GalNetOps schema covering the seven production tables plus later-migration columns.
+pub const SCHEMA_SQL: str = """
+CREATE TABLE IF NOT EXISTS systems (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  system_address INTEGER UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  star_pos_x REAL NOT NULL,
+  star_pos_y REAL NOT NULL,
+  star_pos_z REAL NOT NULL,
+  first_visited DATETIME NOT NULL,
+  last_visited DATETIME NOT NULL,
+  body_count INTEGER,
+  discovered_count INTEGER DEFAULT 0,
+  mapped_count INTEGER DEFAULT 0,
+  total_value INTEGER DEFAULT 0,
+  all_bodies_found INTEGER DEFAULT 0,
+  estimated_fss_value INTEGER DEFAULT 0,
+  estimated_dss_value INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS bodies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  system_id INTEGER NOT NULL,
+  body_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  body_type TEXT NOT NULL,
+  sub_type TEXT,
+  distance_ls REAL,
+  mass REAL,
+  radius REAL,
+  gravity REAL,
+  temperature REAL,
+  atmosphere_type TEXT,
+  volcanism TEXT,
+  landable INTEGER DEFAULT 0,
+  terraformable INTEGER DEFAULT 0,
+  was_discovered INTEGER DEFAULT 0,
+  was_mapped INTEGER DEFAULT 0,
+  discovered_by_me INTEGER DEFAULT 0,
+  mapped_by_me INTEGER DEFAULT 0,
+  scan_type TEXT DEFAULT 'None',
+  scan_value INTEGER DEFAULT 0,
+  bio_signals INTEGER DEFAULT 0,
+  geo_signals INTEGER DEFAULT 0,
+  parent_id INTEGER,
+  raw_json TEXT,
+  semi_major_axis REAL,
+  human_signals INTEGER DEFAULT 0,
+  thargoid_signals INTEGER DEFAULT 0,
+  was_footfalled INTEGER DEFAULT 0,
+  footfalled_by_me INTEGER DEFAULT 0,
+  FOREIGN KEY (system_id) REFERENCES systems(id),
+  UNIQUE(system_id, body_id)
+);
+CREATE TABLE IF NOT EXISTS biologicals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  body_id INTEGER NOT NULL,
+  genus TEXT NOT NULL,
+  species TEXT NOT NULL,
+  variant TEXT,
+  value INTEGER DEFAULT 0,
+  scanned INTEGER DEFAULT 0,
+  scan_progress INTEGER DEFAULT 0,
+  FOREIGN KEY (body_id) REFERENCES bodies(id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_biologicals_body_species ON biologicals(body_id, genus, species);
+CREATE TABLE IF NOT EXISTS route_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  system_id INTEGER NOT NULL,
+  timestamp DATETIME NOT NULL,
+  jump_distance REAL,
+  fuel_used REAL,
+  session_id TEXT,
+  FOREIGN KEY (system_id) REFERENCES systems(id)
+);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
+CREATE TABLE IF NOT EXISTS edsm_cache (
+  cache_key TEXT PRIMARY KEY,
+  cache_type TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL
+);
+CREATE TABLE IF NOT EXISTS codex_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  entry_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  subcategory TEXT NOT NULL,
+  region TEXT NOT NULL,
+  system_name TEXT NOT NULL,
+  system_address INTEGER NOT NULL,
+  body_id INTEGER,
+  is_new_entry INTEGER DEFAULT 0,
+  new_traits_discovered INTEGER DEFAULT 0,
+  voucher_amount INTEGER DEFAULT 0,
+  timestamp DATETIME NOT NULL,
+  UNIQUE(entry_id, region)
+);
+CREATE INDEX IF NOT EXISTS idx_systems_address ON systems(system_address);
+CREATE INDEX IF NOT EXISTS idx_bodies_system ON bodies(system_id);
+CREATE INDEX IF NOT EXISTS idx_route_timestamp ON route_history(timestamp);
+CREATE INDEX IF NOT EXISTS idx_edsm_cache_expires ON edsm_cache(expires_at);
+CREATE INDEX IF NOT EXISTS idx_codex_entry_id ON codex_entries(entry_id);
+"""
+
+@derive(sql.Row, Eq, Show)
+pub struct SystemRow {
+    pub id: i64,
+    pub system_address: i64,
+    pub name: str,
+    pub star_pos_x: f64,
+    pub star_pos_y: f64,
+    pub star_pos_z: f64,
+    pub body_count: Option<i64>,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct BodyRow {
+    pub id: i64,
+    pub system_id: i64,
+    pub body_id: i64,
+    pub name: str,
+    pub body_type: str,
+    pub sub_type: Option<str>,
+    pub mapped_by_me: i64,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct CountRow {
+    pub n: i64,
+}
+
+pub fn apply_schema() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script(SCHEMA_SQL)?
+}
+
+pub fn star_pos_or_zero(pos: Vec<f64>, i: u64) -> f64 {
+    pos.get_cloned(i) ?? 0.0
+}
+
+pub fn upsert_system(address: i64, name: str, pos: Vec<f64>, ts: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    let x = star_pos_or_zero(pos.clone(), 0)
+    let y = star_pos_or_zero(pos.clone(), 1)
+    let z = star_pos_or_zero(pos, 2)
+    sql.exec(
+        "INSERT INTO systems(system_address, name, star_pos_x, star_pos_y, star_pos_z, first_visited, last_visited) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(system_address) DO UPDATE SET name = excluded.name, last_visited = excluded.last_visited",
+        [sql.int(address), sql.text(name), sql.real(x), sql.real(y), sql.real(z), sql.text(ts.clone()), sql.text(ts)],
+    )?
+    sql"SELECT id FROM systems WHERE system_address = $address".scalar<i64>()?
+}
+
+pub fn insert_route(system_id: i64, ts: str, jump: f64, fuel: f64, session: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO route_history(system_id, timestamp, jump_distance, fuel_used, session_id) VALUES(?, ?, ?, ?, ?)",
+        [sql.int(system_id), sql.text(ts), sql.real(jump), sql.real(fuel), sql.text(session)],
+    )?
+}
+
+pub fn upsert_body(system_id: i64, scan: Scan, raw: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    let body_type = if scan.StarType is .Some(_) { "Star" } else { "Planet" }
+    let sub = scan.StarType.clone() ?? (scan.PlanetClass.clone() ?? "")
+    let landable: i64 = if scan.Landable ?? false { 1 } else { 0 }
+    let discovered: i64 = if scan.WasDiscovered ?? false { 1 } else { 0 }
+    let mapped: i64 = if scan.WasMapped ?? false { 1 } else { 0 }
+    sql.exec(
+        "INSERT INTO bodies(system_id, body_id, name, body_type, sub_type, distance_ls, mass, radius, gravity, temperature, atmosphere_type, volcanism, landable, was_discovered, was_mapped, scan_type, raw_json, semi_major_axis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(system_id, body_id) DO UPDATE SET name = excluded.name, scan_type = excluded.scan_type, raw_json = excluded.raw_json",
+        [
+            sql.int(system_id),
+            sql.int(scan.BodyID),
+            sql.text(scan.BodyName.clone()),
+            sql.text(body_type),
+            sql.text(sub),
+            sql.real(scan.DistanceFromArrivalLS),
+            sql.real(scan.MassEM ?? (scan.StellarMass ?? 0.0)),
+            sql.real(scan.Radius ?? 0.0),
+            sql.real(scan.SurfaceGravity ?? 0.0),
+            sql.real(scan.SurfaceTemperature ?? 0.0),
+            sql.text(scan.AtmosphereType.clone() ?? ""),
+            sql.text(scan.Volcanism.clone() ?? ""),
+            sql.int(landable),
+            sql.int(discovered),
+            sql.int(mapped),
+            sql.text(scan.ScanType.clone()),
+            sql.text(raw),
+            sql.real(scan.SemiMajorAxis ?? 0.0),
+        ],
+    )?
+    sql"SELECT id FROM bodies WHERE system_id = $system_id AND body_id = ${scan.BodyID}".scalar<i64>()?
+}
+
+pub fn mark_mapped(system_address: i64, body_id: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "UPDATE bodies SET mapped_by_me = 1, was_mapped = 1 WHERE body_id = ? AND system_id = (SELECT id FROM systems WHERE system_address = ?)",
+        [sql.int(body_id), sql.int(system_address)],
+    )?
+}
+
+pub fn upsert_biological(body_row_id: i64, genus: str, species: str, variant: Option<str>, progress: i64) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO biologicals(body_id, genus, species, variant, scanned, scan_progress) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(body_id, genus, species) DO UPDATE SET scan_progress = excluded.scan_progress, variant = excluded.variant, scanned = excluded.scanned",
+        [sql.int(body_row_id), sql.text(genus), sql.text(species), sql.text(variant ?? ""), sql.int(if progress >= 3 { 1 } else { 0 }), sql.int(progress)],
+    )?
+}
+
+pub fn upsert_codex(entry: CodexEntry) needs { sql.Db } fails { sql.Error } {
+    let name = entry.Name_Localised.clone() ?? entry.Name.clone()
+    let category = entry.Category_Localised.clone() ?? entry.Category.clone()
+    let subcategory = entry.SubCategory_Localised.clone() ?? entry.SubCategory.clone()
+    let r#region = entry.Region_Localised.clone() ?? entry.Region.clone()
+    let _ = sql.exec(
+        "INSERT INTO codex_entries(entry_id, name, category, subcategory, region, system_name, system_address, body_id, is_new_entry, new_traits_discovered, voucher_amount, timestamp) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(entry_id, region) DO UPDATE SET name = excluded.name, timestamp = excluded.timestamp",
+        [
+            sql.int(entry.EntryID),
+            sql.text(name),
+            sql.text(category),
+            sql.text(subcategory),
+            sql.text(r#region),
+            sql.text(entry.System.clone()),
+            sql.int(entry.SystemAddress),
+            sql.int(entry.BodyID ?? 0),
+            sql.int(if entry.IsNewEntry { 1 } else { 0 }),
+            sql.int(if entry.NewTraitsDiscovered { 1 } else { 0 }),
+            sql.int(entry.VoucherAmount ?? 0),
+            sql.text(entry.timestamp.clone()),
+        ],
+    )?
+}
+
+pub fn put_setting(key: str, value: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [sql.text(key), sql.text(value)],
+    )?
+}
+
+pub fn put_edsm_cache(key: str, cache_type: str, data: str, expires_at: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO edsm_cache(cache_key, cache_type, data, expires_at) VALUES(?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
+        [sql.text(key), sql.text(cache_type), sql.text(data), sql.text(expires_at)],
+    )?
+}
+
+pub fn ingest_events(events: Vec<JournalEvent>) needs { sql.Db } fails { sql.Error } {
+    for ev in events {
+        match ev {
+            .FSDJump(jump) => {
+                let id = upsert_system(jump.SystemAddress, jump.StarSystem.clone(), jump.StarPos.clone(), jump.timestamp.clone())?
+                insert_route(id, jump.timestamp.clone(), jump.JumpDist, jump.FuelUsed, "spike")?
+            },
+            .FSSDiscoveryScan(scan) => {
+                let _ = sql.exec(
+                    "UPDATE systems SET body_count = ? WHERE system_address = ?",
+                    [sql.int(scan.BodyCount), sql.int(scan.SystemAddress)],
+                )?
+            },
+            .Scan(scan) => {
+                let sys = sql"SELECT id FROM systems WHERE system_address = ${scan.SystemAddress}".scalar_opt<i64>()?
+                let system_id = if sys is .Some(id) {
+                    id
+                } else {
+                    upsert_system(scan.SystemAddress, scan.StarSystem.clone(), [0.0, 0.0, 0.0], scan.timestamp.clone())?
+                }
+                let raw = std.json.encode(scan.clone())
+                let _ = upsert_body(system_id, scan, raw)?
+            },
+            .SAAScanComplete(done) => mark_mapped(done.SystemAddress, done.BodyID)?,
+            .ScanOrganic(org) => {
+                let body = sql"SELECT bodies.id FROM bodies JOIN systems ON systems.id = bodies.system_id WHERE systems.system_address = ${org.SystemAddress} AND bodies.body_id = ${org.Body}".scalar_opt<i64>()?
+                if body is .Some(body_id) {
+                    let genus = org.Genus_Localised.clone() ?? org.Genus.clone()
+                    let species = org.Species_Localised.clone() ?? org.Species.clone()
+                    let progress: i64 = match org.ScanType {
+                        "Log" => 1,
+                        "Sample" => 2,
+                        "Analyse" => 3,
+                        _ => 0,
+                    }
+                    upsert_biological(body_id, genus, species, org.Variant_Localised.clone(), progress)?
+                }
+            },
+            .CodexEntry(entry) => upsert_codex(entry)?,
+            .LoadGame(_) => put_setting("schema_version", "11")?,
+            .Fileheader(_) => (),
+            .NavRoute(_) => (),
+            .Other { .. } => (),
+        }
+    }
+}

@@ -1,0 +1,1 @@
+{ "timestamp":"2026-12-01T18:21:00Z", "event":"NavRoute", "Route":[ { "StarSystem":"Sol", "SystemAddress":10477373803, "StarPos":[0.0,0.0,0.0], "StarClass":"G" }, { "StarSystem":"Alpha Centauri", "SystemAddress":145959219396, "StarPos":[3.03125,-0.09375,3.15625], "StarClass":"G" } ] }

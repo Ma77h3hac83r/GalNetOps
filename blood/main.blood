@@ -1,0 +1,24 @@
+namespace galnetops
+
+pub fn greet() -> str {
+    "GalNetOps Blood Phase 1 spike (Blood 0.0.25)\n"
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    // This VM resolves www.edsm.net to 198.18.128.2, which Blood treats as private.
+    provide { std.sys.Host, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
+        std.sys.Stdio.write_out(greet())?
+        let fetched = try fetch_edsm_sol_body()
+        match fetched {
+            .Ok(body) => {
+                let parsed = try parse_edsm_system(body)
+                match parsed {
+                    .Ok(sys) => std.sys.Stdio.write_out("EDSM ${sys.name}\n")?,
+                    .Err(_) => std.sys.Stdio.write_out("EDSM parse failed\n")?,
+                }
+            },
+            .Err(_) => std.sys.Stdio.write_out("EDSM fetch failed\n")?,
+        }
+    }
+    0
+}

@@ -1,0 +1,207 @@
+namespace galnetops
+
+/// Common journal header used to dispatch on `event`.
+@derive(std.Json, Eq, Show)
+pub struct EventHead {
+    pub timestamp: str,
+    pub event: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Fileheader {
+    pub timestamp: str,
+    pub event: str,
+    pub part: i64,
+    pub language: str,
+    pub Odyssey: bool,
+    pub gameversion: str,
+    pub build: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct LoadGame {
+    pub timestamp: str,
+    pub event: str,
+    pub FID: str,
+    pub Commander: str,
+    pub Horizons: bool,
+    pub Odyssey: bool,
+    pub Ship: str,
+    pub Ship_Localised: Option<str>,
+    pub ShipID: i64,
+    pub ShipName: str,
+    pub ShipIdent: str,
+    pub FuelLevel: f64,
+    pub FuelCapacity: f64,
+    pub GameMode: str,
+    pub Credits: i64,
+    pub Loan: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct FSDJump {
+    pub timestamp: str,
+    pub event: str,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub StarPos: Vec<f64>,
+    pub Body: str,
+    pub BodyID: i64,
+    pub BodyType: str,
+    pub JumpDist: f64,
+    pub FuelUsed: f64,
+    pub FuelLevel: f64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct FSSDiscoveryScan {
+    pub timestamp: str,
+    pub event: str,
+    pub Progress: f64,
+    pub BodyCount: i64,
+    pub NonBodyCount: i64,
+    pub SystemName: str,
+    pub SystemAddress: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Scan {
+    pub timestamp: str,
+    pub event: str,
+    pub ScanType: str,
+    pub BodyName: str,
+    pub BodyID: i64,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub DistanceFromArrivalLS: f64,
+    pub StarType: Option<str>,
+    pub PlanetClass: Option<str>,
+    pub TerraformState: Option<str>,
+    pub AtmosphereType: Option<str>,
+    pub Volcanism: Option<str>,
+    pub MassEM: Option<f64>,
+    pub StellarMass: Option<f64>,
+    pub Radius: Option<f64>,
+    pub SurfaceGravity: Option<f64>,
+    pub SurfaceTemperature: Option<f64>,
+    pub Landable: Option<bool>,
+    pub SemiMajorAxis: Option<f64>,
+    pub WasDiscovered: Option<bool>,
+    pub WasMapped: Option<bool>,
+    pub WasFootfalled: Option<bool>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct SAAScanComplete {
+    pub timestamp: str,
+    pub event: str,
+    pub BodyName: str,
+    pub BodyID: i64,
+    pub SystemAddress: i64,
+    pub ProbesUsed: i64,
+    pub EfficiencyTarget: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct ScanOrganic {
+    pub timestamp: str,
+    pub event: str,
+    pub ScanType: str,
+    pub Genus: str,
+    pub Genus_Localised: Option<str>,
+    pub Species: str,
+    pub Species_Localised: Option<str>,
+    pub Variant: Option<str>,
+    pub Variant_Localised: Option<str>,
+    pub SystemAddress: i64,
+    pub Body: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct CodexEntry {
+    pub timestamp: str,
+    pub event: str,
+    pub EntryID: i64,
+    pub Name: str,
+    pub Name_Localised: Option<str>,
+    pub SubCategory: str,
+    pub SubCategory_Localised: Option<str>,
+    pub Category: str,
+    pub Category_Localised: Option<str>,
+    pub Region: str,
+    pub Region_Localised: Option<str>,
+    pub System: str,
+    pub SystemAddress: i64,
+    pub BodyID: Option<i64>,
+    pub IsNewEntry: bool,
+    pub NewTraitsDiscovered: bool,
+    pub VoucherAmount: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct NavHop {
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub StarPos: Vec<f64>,
+    pub StarClass: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct NavRoute {
+    pub timestamp: str,
+    pub event: str,
+    pub Route: Option<Vec<NavHop>>,
+}
+
+/// Parsed journal line. Unknown events keep the raw JSON so later phases can extend coverage.
+@derive(Eq, Show)
+pub enum JournalEvent {
+    Fileheader(Fileheader),
+    LoadGame(LoadGame),
+    FSDJump(FSDJump),
+    FSSDiscoveryScan(FSSDiscoveryScan),
+    Scan(Scan),
+    SAAScanComplete(SAAScanComplete),
+    ScanOrganic(ScanOrganic),
+    CodexEntry(CodexEntry),
+    NavRoute(NavRoute),
+    Other { event: str, raw: str },
+}
+
+pub fn parse_head(line: str) -> EventHead fails { std.json.Bad } {
+    std.json.decode<EventHead>(line)?
+}
+
+pub fn parse_line(line: str) -> JournalEvent fails { std.json.Bad } {
+    let trimmed = line.trim()
+    if trimmed.is_empty() {
+        fail std.json.Bad { at: 0, field: .None, expected: "object", found: std.json.Token.Missing }
+    }
+    let head = parse_head(trimmed)?
+    match head.event {
+        "Fileheader" => .Fileheader(std.json.decode<Fileheader>(trimmed)?),
+        "LoadGame" => .LoadGame(std.json.decode<LoadGame>(trimmed)?),
+        "FSDJump" => .FSDJump(std.json.decode<FSDJump>(trimmed)?),
+        "FSSDiscoveryScan" => .FSSDiscoveryScan(std.json.decode<FSSDiscoveryScan>(trimmed)?),
+        "Scan" => .Scan(std.json.decode<Scan>(trimmed)?),
+        "SAAScanComplete" => .SAAScanComplete(std.json.decode<SAAScanComplete>(trimmed)?),
+        "ScanOrganic" => .ScanOrganic(std.json.decode<ScanOrganic>(trimmed)?),
+        "CodexEntry" => .CodexEntry(std.json.decode<CodexEntry>(trimmed)?),
+        "NavRoute" => .NavRoute(std.json.decode<NavRoute>(trimmed)?),
+        other => .Other { event: other.clone(), raw: trimmed.clone() },
+    }
+}
+
+pub fn parse_journal(text: str) -> Vec<JournalEvent> fails { std.json.Bad } {
+    let out: Vec<JournalEvent> = []
+    for line in text.lines() {
+        let trimmed = line.trim()
+        if trimmed.is_empty() { continue }
+        out.push(parse_line(trimmed)?)
+    }
+    out
+}
+
+pub fn fixture_path(name: str) -> str {
+    std.path.join("fixtures", name)
+}

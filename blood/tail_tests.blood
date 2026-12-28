@@ -1,0 +1,52 @@
+namespace galnetops
+
+test "incremental tail reads only newly appended journal lines" {
+    provide { std.sys.Host, std.os.Libc } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-watch")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let folder = dir.path()
+        let journal = std.path.join(folder, "Journal.2026-12-01T180000.01.log")
+        std.sys.write_text(journal, "{\"timestamp\":\"t0\",\"event\":\"Fileheader\",\"part\":1,\"language\":\"English\\\\UK\",\"Odyssey\":true,\"gameversion\":\"4.0\",\"build\":\"b\"}\n")?
+
+        let w = watch.Watch.open(watch.Config.new())?
+        defer watch.Watch.close(move w)
+        let root = w.attach(folder)
+        assert root is .Some(_)
+
+        let tail = Tail.open(journal.clone())
+        let first = tail.read_new()?
+        assert first.len() == 1
+        assert first[0].contains("Fileheader")
+
+        append_text(journal, "{\"timestamp\":\"t1\",\"event\":\"LoadGame\",\"FID\":\"F1\",\"Commander\":\"Ma77rix\",\"Horizons\":true,\"Odyssey\":true,\"Ship\":\"SideWinder\",\"ShipID\":1,\"ShipName\":\"A\",\"ShipIdent\":\"B\",\"FuelLevel\":1.0,\"FuelCapacity\":1.0,\"GameMode\":\"Solo\",\"Credits\":1,\"Loan\":0}\n")?
+
+        let batch: Vec<watch.Event> = []
+        let n = w.next_batch(mut batch, 2000)?
+        assert n > 0
+
+        let second = tail.read_new()?
+        assert second.len() == 1
+        assert second[0].contains("LoadGame")
+        assert !second[0].contains("Fileheader")
+
+        let third = tail.read_new()?
+        assert third.len() == 0
+        assert is_journal_name("Journal.2026-12-01T180000.01.log")
+    }
+}
+
+test "tail holds incomplete trailing line until newline" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-partial")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let journal = dir.join("Journal.partial.log")?
+        std.sys.write_text(journal, "{\"event\":\"Scan\"")?
+        let tail = Tail.open(journal.clone())
+        let first = tail.read_new()?
+        assert first.len() == 0
+        append_text(journal, "}\n")?
+        let second = tail.read_new()?
+        assert second.len() == 1
+        assert second[0].contains("Scan")
+    }
+}

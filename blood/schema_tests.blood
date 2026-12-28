@@ -1,0 +1,53 @@
+namespace galnetops
+
+test "fresh sqlite schema inserts parsed fixtures and queries them" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)?
+        ingest_events(events)?
+        put_edsm_cache("system:Sol", "system", "{\"name\":\"Sol\"}", "2026-12-02T00:00:00Z")?
+
+        let tables = sql"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('systems','bodies','biologicals','route_history','codex_entries','settings','edsm_cache')".scalar<i64>()?
+        assert tables == 7
+
+        let sys = sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE name = ${"Sol"}".query_one<SystemRow>()?
+        assert sys.system_address == 10477373803
+        assert sys.body_count is .Some(41)
+
+        let body = sql"SELECT id, system_id, body_id, name, body_type, sub_type, mapped_by_me FROM bodies WHERE name = ${"Earth"}".query_one<BodyRow>()?
+        assert body.body_id == 3
+        assert body.mapped_by_me == 1
+
+        let bios = sql"SELECT count(*) FROM biologicals WHERE species = ${"Bacterium Aurasus"}".scalar<i64>()?
+        assert bios == 1
+
+        let hops = sql"SELECT count(*) FROM route_history".scalar<i64>()?
+        assert hops == 1
+
+        let entry_id: i64 = 12345
+        let codex = sql"SELECT count(*) FROM codex_entries WHERE entry_id = $entry_id".scalar<i64>()?
+        assert codex == 1
+
+        let schema = sql"SELECT value FROM settings WHERE key = ${"schema_version"}".scalar<str>()?
+        assert schema == "11"
+
+        let cache = sql"SELECT data FROM edsm_cache WHERE cache_key = ${"system:Sol"}".scalar<str>()?
+        assert cache.contains("Sol")
+    }
+}
+
+test "file-backed sqlite database can be created from journals" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-db")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let path = dir.join("galnetops.db")?
+        provide { sql.sqlite.Open(path, .{}) } {
+            apply_schema()?
+            let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)?
+            ingest_events(events)?
+            let n = sql"SELECT count(*) FROM systems".scalar<i64>()?
+            assert n == 1
+        }
+        assert std.sys.Fs.exists(path)?
+    }
+}

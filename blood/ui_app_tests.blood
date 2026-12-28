@@ -1,0 +1,22 @@
+namespace galnetops
+
+test "headless ui shell draws GalNetOps tabs" {
+    let s = UiState {}
+    let w = ui.Scene.open<Msg>(128, 960.0, 640.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    assert tab_labels().len() == 6
+    assert tab_title(.Explorer) == "Explorer"
+    assert tab_title(.Settings) == "Settings"
+}
+
+test "selecting Codex tab updates state" {
+    let s = UiState {}
+    let w = ui.Scene.open<Msg>(128, 960.0, 640.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut s, .Pick(4), mut cmds)
+    assert s.tab == 4
+    assert tab_from_index(s.tab) is .Codex
+}

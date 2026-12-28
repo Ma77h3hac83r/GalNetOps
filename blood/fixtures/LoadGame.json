@@ -1,0 +1,1 @@
+{ "timestamp":"2026-12-01T18:00:01Z", "event":"LoadGame", "FID":"F12345678", "Commander":"Ma77rix", "Horizons":true, "Odyssey":true, "Ship":"Anaconda", "Ship_Localised":"Anaconda", "ShipID":42, "ShipName":"GALNET", "ShipIdent":"GN-01", "FuelLevel":32.0, "FuelCapacity":32.0, "GameMode":"Open", "Credits":100000000, "Loan":0 }
