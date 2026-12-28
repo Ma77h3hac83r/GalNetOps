@@ -9,22 +9,596 @@ pub struct BodyBioInput {
     pub volcanism: str,
 }
 
-pub fn estimate_genera(body: BodyBioInput) -> Vec<str> {
-    let out: Vec<str> = []
-    let planet = normalize_planet_class(body.planet_class)
-    let atmo = ascii_lower(body.atmosphere).replace(" ", "")
-    if planet == "rocky_body" || planet == "high_metal_content_world" || planet == "metal_rich_body" {
-        if atmo.is_empty() || atmo == "none" || atmo.contains("carbondioxide") || atmo.contains("sulfurdioxide") || atmo.contains("sulphurdioxide") || atmo.contains("ammonia") || atmo.contains("methane") || atmo.contains("water") {
-            out.push("Bacterium")
+@derive(std.Json, Eq, Show)
+pub struct SpeciesRecord {
+    pub name: str,
+    pub value: i64,
+    pub min_distance_m: i64,
+    pub atmosphere: Option<str>,
+    pub temp: Option<str>,
+    pub planet_type: Option<str>,
+    pub volcanism: Option<str>,
+    pub gravity: Option<f64>,
+    pub body_distance: Option<str>,
+    pub system_requirement: Option<str>,
+    pub star_class: Option<str>,
+    pub star_colors: Option<Map<str, str>>,
+    pub material_colors: Option<Map<str, str>>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct GenusRecord {
+    pub genus: str,
+    pub estimate: bool,
+    pub species: Vec<SpeciesRecord>,
+}
+
+@derive(std.Json)
+pub struct SpeciesCatalog {
+    pub genera: Vec<GenusRecord>,
+    pub variant_aliases: Map<str, str>,
+    pub species_aliases: Map<str, str>,
+}
+
+@derive(Eq, Show)
+pub struct SystemHas {
+    pub elw: bool,
+    pub ammonia_world: bool,
+    pub gg_water: bool,
+    pub gg_ammonia: bool,
+    pub water_giant: bool,
+}
+
+@derive(Eq, Show)
+pub struct EstimatorParams {
+    pub atmosphere: str,
+    pub temp_k: f64,
+    pub gravity_g: f64,
+    pub planet_type: str,
+    pub volcanism: str,
+    pub distance_ls: f64,
+    pub star_class: str,
+    pub system_has: SystemHas,
+    pub materials: Vec<str>,
+}
+
+@derive(Eq, Show)
+pub struct PossibleSpecies {
+    pub species: str,
+    pub base_value: i64,
+    pub variant_color: str,
+    pub full_label: str,
+}
+
+@derive(Eq, Show)
+pub struct EstimatedGenus {
+    pub genus: str,
+    pub possible: Vec<PossibleSpecies>,
+    pub value_min: i64,
+    pub value_max: i64,
+}
+
+@derive(Eq, Show)
+struct TempSpec {
+    pub any_temperature: bool,
+    pub min_k: f64,
+    pub max_k: f64,
+    pub greater_than: f64,
+    pub less_than: f64,
+    pub has_min: bool,
+    pub has_max: bool,
+    pub has_greater: bool,
+    pub has_less: bool,
+}
+
+@derive(Eq, Show)
+struct GenusRule {
+    pub genus: str,
+    pub planet_types: str,
+    pub max_gravity: f64,
+    pub has_max_gravity: bool,
+    pub atmosphere: str,
+    pub volcanism: str,
+    pub temp_min: f64,
+    pub has_temp_min: bool,
+    pub system_has: str,
+    pub star_colors: Map<str, str>,
+    pub species: Vec<SpeciesRecord>,
+}
+
+pub fn load_exobiology_species(path: str) -> SpeciesCatalog needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<SpeciesCatalog>(std.sys.Fs.read_text(path)?)?
+}
+
+pub fn empty_system_has() -> SystemHas {
+    SystemHas { elw: false, ammonia_world: false, gg_water: false, gg_ammonia: false, water_giant: false }
+}
+
+pub fn compute_system_has(planet_types: Vec<str>) -> SystemHas {
+    let has = empty_system_has()
+    for raw in planet_types {
+        let key = normalize_planet_class(raw)
+        if key == "earth_like_world" { has.elw = true }
+        if key == "ammonia_world" { has.ammonia_world = true }
+        if key == "gas_giant_with_water_based_life" { has.gg_water = true }
+        if key == "gas_giant_with_ammonia_based_life" { has.gg_ammonia = true }
+        if key == "water_giant" { has.water_giant = true }
+    }
+    has
+}
+
+fn compact_key(s: str) -> str {
+    let lower = std.text.lower(s.trim())
+    let no_space = lower.replace(" ", "")
+    let no_dash = no_space.replace("-", "")
+    no_dash.replace("_", "")
+}
+
+pub fn normalize_atmosphere(input: str) -> str {
+    if input.trim().is_empty() { return "None" }
+    let key = compact_key(input)
+    if key == "none" || key.contains("noatmosphere") { return "None" }
+    match key {
+        "carbondioxide" => "Carbon Dioxide",
+        "carbondioxiderich" => "Carbon Dioxide",
+        "ammonia" => "Ammonia",
+        "water" => "Water",
+        "waterrich" => "Water",
+        "oxygen" => "Oxygen",
+        "nitrogen" => "Nitrogen",
+        "methane" => "Methane",
+        "methanerich" => "Methane",
+        "argon" => "Argon",
+        "argonrich" => "Argon-Rich",
+        "helium" => "Helium",
+        "neon" => "Neon",
+        "neonrich" => "Neon",
+        "sulfurdioxide" => "Sulfur Dioxide",
+        "sulphurdioxide" => "Sulfur Dioxide",
+        _ => input.trim().clone(),
+    }
+}
+
+pub fn parse_star_class(sub_type: str) -> str {
+    if sub_type.trim().is_empty() { return "" }
+    let upper = ascii_lower(sub_type).replace(" ", "")
+    let raw = sub_type.trim()
+    if raw.len() == 1 {
+        let c = ascii_lower(raw)
+        match c {
+            "o" => return "O",
+            "b" => return "B",
+            "a" => return "A",
+            "f" => return "F",
+            "g" => return "G",
+            "k" => return "K",
+            "m" => return "M",
+            "l" => return "L",
+            "t" => return "T",
+            "y" => return "Y",
+            "n" => return "N",
+            "d" => return "D",
+            "w" => return "W",
+            _ => {},
         }
     }
-    if (planet == "rocky_body" || planet == "high_metal_content_world") && (atmo.contains("carbondioxide") || atmo.contains("sulfurdioxide") || atmo.contains("water") || atmo.contains("ammonia")) {
-        out.push("Tussock")
+    if upper.contains("neutron") { return "N" }
+    if upper.contains("whitedwarf") { return "D" }
+    if upper.contains("wolfrayet") || upper.contains("wolf-rayet") { return "W" }
+    if upper.contains("ttauri") || upper.contains("tts") { return "TTS" }
+    if upper.contains("herbig") || upper.contains("ae/be") { return "Ae/Be" }
+    let letters = ["O", "B", "A", "F", "G", "K", "M", "L", "T", "Y"]
+    for letter in letters {
+        if raw.contains(letter) || raw.contains(ascii_lower(letter)) {
+            // Prefer a standalone class token such as "K (Yellow-Orange) Star".
+            if raw.starts_with(letter) || raw.contains(" ${letter}") || raw.contains("(${letter}") {
+                return letter.clone()
+            }
+        }
     }
-    if planet == "rocky_body" && atmo.contains("carbondioxide") && body.temperature >= 165.0 {
-        out.push("Stratum")
+    let mapped = normalize_star_type(sub_type)
+    match mapped {
+        "o" => "O",
+        "b" => "B",
+        "a" => "A",
+        "f" => "F",
+        "g" => "G",
+        "k" => "K",
+        "m" => "M",
+        "l" => "L",
+        "t" => "T",
+        "y" => "Y",
+        "n" => "N",
+        "d" => "D",
+        "w" => "W",
+        "tts" => "TTS",
+        _ => "",
+    }
+}
+
+pub fn normalize_variant_for_comparison(catalog: SpeciesCatalog, variant: str) -> str {
+    if variant.trim().is_empty() { return "" }
+    let color = if variant.contains(" - ") {
+        let parts = variant.split(" - ")
+        (parts.get_cloned(parts.len() - 1) ?? variant.clone()).trim().clone()
+    } else {
+        variant.trim().clone()
+    }
+    if color.is_empty() { return "" }
+    let full = std.text.lower(color)
+    if catalog.variant_aliases.lookup(full.clone()) is .Some(mapped) { return mapped }
+    let first = (full.split(" ").get_cloned(0) ?? full.clone())
+    if catalog.variant_aliases.lookup(first) is .Some(mapped) { return mapped }
+    full
+}
+
+fn parse_i64_prefix(s: str) -> i64 {
+    let digits = ""
+    let i: u64 = 0
+    let started = false
+    while i < s.len() {
+        let c = s.byte(i)
+        if c >= '0' && c <= '9' {
+            digits.push_byte(c)
+            started = true
+        } else if c == ',' && started {
+            // skip thousands separators
+        } else if started {
+            break
+        }
+        i += 1
+    }
+    if digits.is_empty() { return -1 }
+    std.num.parse_i64(digits) ?? -1
+}
+
+fn first_number(s: str) -> i64 {
+    let i: u64 = 0
+    while i < s.len() {
+        let c = s.byte(i)
+        if c >= '0' && c <= '9' {
+            return parse_i64_prefix(s[i..])
+        }
+        i += 1
+    }
+    -1
+}
+
+fn second_number(s: str) -> i64 {
+    let i: u64 = 0
+    let seen = false
+    while i < s.len() {
+        let c = s.byte(i)
+        if c >= '0' && c <= '9' {
+            if seen {
+                return parse_i64_prefix(s[i..])
+            }
+            seen = true
+            while i < s.len() && ((s.byte(i) >= '0' && s.byte(i) <= '9') || s.byte(i) == ',') {
+                i += 1
+            }
+            continue
+        }
+        i += 1
+    }
+    -1
+}
+
+fn parse_temp_spec(spec: str) -> TempSpec {
+    let empty = TempSpec {
+        any_temperature: false, min_k: 0.0, max_k: 0.0, greater_than: 0.0, less_than: 0.0,
+        has_min: false, has_max: false, has_greater: false, has_less: false,
+    }
+    if spec.trim().is_empty() { return empty }
+    if ascii_lower(spec).contains("any") {
+        empty.any_temperature = true
+        return empty
+    }
+    if spec.contains(">") {
+        let n = first_number(spec)
+        if n >= 0 {
+            empty.greater_than = n.to_f64()
+            empty.has_greater = true
+            return empty
+        }
+    }
+    if spec.contains("<") {
+        let n = first_number(spec)
+        if n >= 0 {
+            empty.less_than = n.to_f64()
+            empty.has_less = true
+            return empty
+        }
+    }
+    let a = first_number(spec)
+    let b = second_number(spec)
+    if a >= 0 && b >= 0 {
+        empty.min_k = a.to_f64()
+        empty.max_k = b.to_f64()
+        empty.has_min = true
+        empty.has_max = true
+    }
+    empty
+}
+
+fn temp_matches(temp_k: f64, spec: TempSpec) -> bool {
+    if spec.any_temperature { return true }
+    if !spec.has_min && !spec.has_max && !spec.has_greater && !spec.has_less { return true }
+    if spec.has_greater && temp_k > spec.greater_than { return true }
+    if spec.has_less && temp_k < spec.less_than { return true }
+    if spec.has_min && spec.has_max && temp_k >= spec.min_k && temp_k <= spec.max_k { return true }
+    false
+}
+
+fn atmosphere_matches(body_atmo: str, spec: str) -> bool {
+    let body = std.text.lower(normalize_atmosphere(body_atmo))
+    let rule = ascii_lower(spec)
+    if rule.contains("any") { return true }
+    if rule.contains("none") { return body == "none" }
+    for part in spec.split(",") {
+        let want = std.text.lower(part.trim())
+        if body == want || body.contains(want) { return true }
+    }
+    false
+}
+
+fn planet_type_matches(body_type: str, spec: str) -> bool {
+    let body = normalize_planet_class(body_type)
+    if body.is_empty() { return false }
+    if ascii_lower(spec).contains("any") || ascii_lower(spec).contains("all types") { return true }
+    for part in spec.split(",") {
+        if normalize_planet_class(part.trim()) == body { return true }
+    }
+    false
+}
+
+fn volcanism_matches(body_volc: str, spec: str) -> bool {
+    if ascii_lower(spec).contains("any") { return true }
+    let body_none = body_volc.trim().is_empty() || ascii_lower(body_volc).contains("none")
+    let body = ascii_lower(body_volc)
+    for part in spec.split(",") {
+        let want = ascii_lower(part.trim())
+        if body_none && want == "none" { return true }
+        if !body_none && want != "none" && body.contains(want) { return true }
+    }
+    false
+}
+
+fn star_class_matches(letter: str, spec: str) -> bool {
+    if letter.is_empty() { return false }
+    let up = letter
+    if spec.contains(up) { return true }
+    let rule = ascii_lower(spec)
+    let low = ascii_lower(letter)
+    if rule.contains("${low} class") || rule.contains("${low}-class") { return true }
+    false
+}
+
+fn parse_dist_min_ls(spec: str) -> f64 {
+    if spec.trim().is_empty() { return -1.0 }
+    let n = first_number(spec)
+    if n < 0 { return -1.0 }
+    n.to_f64()
+}
+
+fn system_matches(need: str, has: SystemHas) -> bool {
+    if need.trim().is_empty() { return true }
+    let rule = ascii_lower(need)
+    if rule.contains("elw") && !has.elw { return false }
+    if rule.contains("ammonia") && !has.ammonia_world { return false }
+    if rule.contains("ggwater") && !has.gg_water { return false }
+    if rule.contains("ggammonia") && !has.gg_ammonia { return false }
+    if rule.contains("watergiant") && !has.water_giant { return false }
+    true
+}
+
+fn map_color(colors: Map<str, str>, star: str) -> str {
+    colors.lookup(star.clone()) ?? ""
+}
+
+fn material_colors_for(species: SpeciesRecord, materials: Vec<str>) -> str {
+    let .Some(map) = species.material_colors else { return "" }
+    if materials.is_empty() {
+        // Scan materials are often absent from mismatch reports. Keep every documented
+        // material color so a later scan can still match a valid variant.
+        let colors: Vec<str> = []
+        for key in map.keys_view() {
+            let color = map.lookup(key.clone()) ?? ""
+            if !color.is_empty() && !colors.contains(color.clone()) { colors.push(color) }
+        }
+        return std.text.join(colors, ", ")
+    }
+    let colors: Vec<str> = []
+    for name in materials {
+        let trimmed = name.trim()
+        if map.lookup(trimmed.clone()) is .Some(color) {
+            if !colors.contains(color.clone()) { colors.push(color) }
+        } else {
+            for key in map.keys_view() {
+                if std.text.eq_fold(key, trimmed) {
+                    let color = map.lookup(key.clone()) ?? ""
+                    if !color.is_empty() && !colors.contains(color.clone()) { colors.push(color) }
+                }
+            }
+        }
+    }
+    std.text.join(colors, ", ")
+}
+
+fn short_species(genus: str, species: str) -> str {
+    let prefix = "${genus} "
+    if species.starts_with(prefix) { return species[prefix.len()..].clone() }
+    species.clone()
+}
+
+fn build_genus_rule(record: GenusRecord) -> GenusRule {
+    let planet_types: Vec<str> = []
+    let atmospheres: Vec<str> = []
+    let volcanisms: Vec<str> = []
+    let max_gravity = 0.0
+    let has_max_gravity = false
+    let temp_min = 0.0
+    let has_temp_min = false
+    let system_has = ""
+    let star_colors: Map<str, str> = Map.new()
+    let has_star_colors = false
+    for s in record.species {
+        if s.planet_type is .Some(pt) {
+            if !ascii_lower(pt).contains("any") && !ascii_lower(pt).contains("all types") {
+                for part in pt.split(",") {
+                    let t = part.trim()
+                    if !t.is_empty() && !planet_types.contains(t.clone()) { planet_types.push(t.clone()) }
+                }
+            }
+        }
+        if s.gravity is .Some(g) {
+            if !has_max_gravity || g < max_gravity {
+                max_gravity = g
+                has_max_gravity = true
+            }
+        }
+        if s.atmosphere is .Some(a) {
+            if !atmospheres.contains(a.clone()) { atmospheres.push(a.clone()) }
+        }
+        if s.volcanism is .Some(v) {
+            if !volcanisms.contains(v.clone()) { volcanisms.push(v.clone()) }
+        }
+        if s.star_colors is .Some(sc) && s.material_colors is .None && !has_star_colors {
+            star_colors = sc.clone()
+            has_star_colors = true
+        }
+        if s.system_requirement is .Some(req) { system_has = req.clone() }
+        if s.temp is .Some(temp) {
+            if temp.contains(">") {
+                let n = first_number(temp)
+                if n >= 0 && (!has_temp_min || n.to_f64() < temp_min) {
+                    temp_min = n.to_f64()
+                    has_temp_min = true
+                }
+            }
+        }
+    }
+    let atmosphere = if atmospheres.len() == 1 { atmospheres.get_cloned(0) ?? "" } else { "" }
+    let volcanism = if volcanisms.len() == 1 { volcanisms.get_cloned(0) ?? "" } else { "" }
+    let rule = GenusRule {
+        genus: record.genus.clone(),
+        planet_types: std.text.join(planet_types, ", "),
+        max_gravity: max_gravity,
+        has_max_gravity: has_max_gravity,
+        atmosphere: atmosphere,
+        volcanism: volcanism,
+        temp_min: temp_min,
+        has_temp_min: has_temp_min,
+        system_has: system_has,
+        star_colors: star_colors.clone(),
+        species: record.species.clone(),
+    }
+    if rule.genus == "Fumerola" { rule.volcanism = "Any" }
+    if rule.genus == "Sinuous Tuber" {
+        rule.atmosphere = "None"
+        rule.volcanism = "Any"
+    }
+    if rule.genus == "Recepta" { rule.atmosphere = "Sulfur Dioxide" }
+    rule
+}
+
+pub fn estimate_possible_genera(catalog: SpeciesCatalog, params: EstimatorParams) -> Vec<EstimatedGenus> {
+    let atmo = normalize_atmosphere(params.atmosphere)
+    let planet = normalize_planet_class(params.planet_type)
+    let star = parse_star_class(params.star_class)
+    let out: Vec<EstimatedGenus> = []
+    for record in catalog.genera {
+        if !record.estimate { continue }
+        let g = build_genus_rule(record.clone())
+        if !g.planet_types.is_empty() && !planet_type_matches(planet, g.planet_types) { continue }
+        if g.has_max_gravity && params.gravity_g > g.max_gravity { continue }
+        if !g.atmosphere.is_empty() && !atmosphere_matches(atmo, g.atmosphere) { continue }
+        if !g.volcanism.is_empty() && !volcanism_matches(params.volcanism, g.volcanism) { continue }
+        if g.has_temp_min && params.temp_k < g.temp_min { continue }
+        if !system_matches(g.system_has, params.system_has) { continue }
+
+        let possible: Vec<PossibleSpecies> = []
+        for s in g.species {
+            if s.atmosphere is .Some(a) && !atmosphere_matches(atmo, a) { continue }
+            if s.temp is .Some(temp) && !temp_matches(params.temp_k, parse_temp_spec(temp)) { continue }
+            if s.planet_type is .Some(pt) && !planet_type_matches(planet, pt) { continue }
+            if s.volcanism is .Some(v) && !volcanism_matches(params.volcanism, v) { continue }
+            if s.body_distance is .Some(dist) {
+                let min_ls = parse_dist_min_ls(dist)
+                if min_ls >= 0.0 && params.distance_ls < min_ls { continue }
+            }
+            if s.star_class is .Some(sc) && !star.is_empty() && !star_class_matches(star, sc) { continue }
+
+            let variant = ""
+            if s.material_colors is .Some(_) {
+                variant = material_colors_for(s.clone(), params.materials.clone())
+            } else if s.star_colors is .Some(sc) {
+                variant = map_color(sc.clone(), star.clone())
+            } else if g.star_colors.len() > 0 {
+                variant = map_color(g.star_colors.clone(), star.clone())
+            }
+            let short = short_species(g.genus, s.name)
+            let label = if variant.is_empty() {
+                "${g.genus} ${short}"
+            } else {
+                let bits: Vec<str> = []
+                for color in variant.split(",") {
+                    bits.push("${g.genus} ${short} ${color.trim()}")
+                }
+                std.text.join(bits, ", ")
+            }
+            possible.push(PossibleSpecies {
+                species: short,
+                base_value: s.value,
+                variant_color: variant,
+                full_label: label,
+            })
+        }
+        if possible.is_empty() { continue }
+        let vmin = possible[0].base_value
+        let vmax = possible[0].base_value
+        for p in possible {
+            if p.base_value < vmin { vmin = p.base_value }
+            if p.base_value > vmax { vmax = p.base_value }
+        }
+        out.push(EstimatedGenus { genus: g.genus.clone(), possible: possible, value_min: vmin, value_max: vmax })
     }
     out
+}
+
+pub fn estimate_genera(body: BodyBioInput) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let catalog = load_exobiology_species("data/exobiology_species.json")?
+    let params = EstimatorParams {
+        atmosphere: body.atmosphere.clone(),
+        temp_k: body.temperature,
+        gravity_g: body.gravity,
+        planet_type: body.planet_class.clone(),
+        volcanism: body.volcanism.clone(),
+        distance_ls: 10000.0,
+        star_class: "",
+        system_has: empty_system_has(),
+        materials: [],
+    }
+    let estimated = estimate_possible_genera(catalog, params)
+    let names: Vec<str> = []
+    for g in estimated { names.push(g.genus.clone()) }
+    names
+}
+
+pub fn estimated_species_names(estimated: Vec<EstimatedGenus>) -> Vec<str> {
+    let names: Vec<str> = []
+    for g in estimated {
+        for p in g.possible {
+            names.push("${g.genus} ${p.species}")
+        }
+    }
+    names
+}
+
+pub fn canonical_species_name(catalog: SpeciesCatalog, raw: str) -> str {
+    let key = std.text.lower(raw.trim())
+    if catalog.species_aliases.lookup(key) is .Some(mapped) { return mapped }
+    raw.trim().clone()
 }
 
 pub fn min_sample_distance_m(genus: str) -> i64 {

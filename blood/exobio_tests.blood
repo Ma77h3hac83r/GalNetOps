@@ -1,0 +1,300 @@
+namespace galnetops
+
+@derive(std.Json)
+struct IssueCase {
+    pub number: i64,
+    pub system: str,
+    pub body: str,
+    pub scanned: str,
+    pub star_class: str,
+    pub planet_type: str,
+    pub distance_ls: f64,
+    pub system_types: str,
+    pub gravity_g: f64,
+    pub temp_k: f64,
+    pub atmosphere: str,
+    pub volcanism: str,
+    pub primary_orbit: bool,
+    pub flagged: bool,
+    pub flag_reason: str,
+}
+
+fn load_catalog() -> SpeciesCatalog needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    load_exobiology_species("data/exobiology_species.json")?
+}
+
+fn load_issues() -> Vec<IssueCase> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<Vec<IssueCase>>(std.sys.Fs.read_text("fixtures/exobio_issues.json")?)?
+}
+
+fn params_for(issue: IssueCase) -> EstimatorParams {
+    let types: Vec<str> = []
+    for part in issue.system_types.split(",") {
+        let t = part.trim()
+        if !t.is_empty() { types.push(t.clone()) }
+    }
+    EstimatorParams {
+        atmosphere: issue.atmosphere.clone(),
+        temp_k: issue.temp_k,
+        gravity_g: issue.gravity_g,
+        planet_type: issue.planet_type.clone(),
+        volcanism: issue.volcanism.clone(),
+        distance_ls: issue.distance_ls,
+        star_class: issue.star_class.clone(),
+        system_has: compute_system_has(types),
+        materials: [],
+    }
+}
+
+fn catalog_species_names(catalog: SpeciesCatalog) -> Vec<str> {
+    let names: Vec<str> = []
+    for g in catalog.genera {
+        for s in g.species { names.push(s.name.clone()) }
+    }
+    names
+}
+
+fn find_species_in_text(catalog: SpeciesCatalog, text: str) -> Vec<str> {
+    let found: Vec<str> = []
+    let lower = std.text.lower(text)
+    for alias_key in catalog.species_aliases.keys_view() {
+        if lower.contains(alias_key) {
+            let canon = canonical_species_name(catalog, alias_key)
+            if !found.contains(canon.clone()) { found.push(canon) }
+        }
+    }
+    let names = catalog_species_names(catalog)
+    // Longest names first so "Tussock Pennatis" wins over shorter fragments.
+    let i: u64 = 0
+    while i < names.len() {
+        let j = i + 1
+        while j < names.len() {
+            let a = names.get_cloned(i) ?? ""
+            let b = names.get_cloned(j) ?? ""
+            if b.len() > a.len() {
+                names[i] = b
+                names[j] = a
+            }
+            j += 1
+        }
+        i += 1
+    }
+    for name in names {
+        if lower.contains(std.text.lower(name)) && !found.contains(name.clone()) {
+            found.push(name.clone())
+        }
+    }
+    found
+}
+
+fn color_after_species(catalog: SpeciesCatalog, scanned: str, species: str) -> str {
+    let lower = std.text.lower(scanned)
+    let needle = std.text.lower(species)
+    let idx = lower.find(needle) ?? return ""
+    let rest = scanned[(idx + species.len())..].trim().clone()
+    let cleaned = rest.replace("-", " ").trim().clone()
+    if cleaned.is_empty() { return "" }
+    // Drop a repeated species prefix such as "Bacterium Vesicula- Cyan".
+    if std.text.lower(cleaned).starts_with(needle) {
+        let again = cleaned[species.len()..].clone().replace("-", " ").trim().clone()
+        return normalize_variant_for_comparison(catalog, again)
+    }
+    normalize_variant_for_comparison(catalog, cleaned)
+}
+
+fn estimate_issue(catalog: SpeciesCatalog, issue: IssueCase) -> Vec<EstimatedGenus> {
+    estimate_possible_genera(catalog, params_for(issue))
+}
+
+fn find_possible(estimated: Vec<EstimatedGenus>, species_full: str) -> Option<PossibleSpecies> {
+    for g in estimated {
+        for p in g.possible {
+            let full = "${g.genus} ${p.species}"
+            if full == species_full || p.species == species_full { return .Some(p.clone()) }
+        }
+    }
+    .None
+}
+
+test "species catalog loads every genus and species" {
+    provide { std.sys.Host } {
+        let catalog = load_catalog()?
+        assert catalog.genera.len() == 22
+        let species_n: i64 = 0
+        let estimable: i64 = 0
+        for g in catalog.genera {
+            species_n += g.species.len().to_i64()
+            if g.estimate { estimable += 1 }
+        }
+        assert species_n == 121
+        assert estimable == 16
+        assert catalog.variant_aliases.lookup("blaugrün") is .Some(_)
+        assert catalog.species_aliases.lookup("prasinum-windenknollen") is .Some(_)
+    }
+}
+
+test "atmosphere temperature gravity and star helpers match estimator rules" {
+    provide { std.sys.Host } {
+        let catalog = load_catalog()?
+        assert normalize_atmosphere("CarbonDioxide") == "Carbon Dioxide"
+        assert normalize_atmosphere("CarbonDioxideRich") == "Carbon Dioxide"
+        assert normalize_atmosphere("SulphurDioxide") == "Sulfur Dioxide"
+        assert normalize_atmosphere("ArgonRich") == "Argon-Rich"
+        assert normalize_atmosphere("") == "None"
+        assert parse_star_class("K") == "K"
+        assert parse_star_class("n") == "N"
+        assert parse_star_class("K (Yellow-Orange) Star") == "K"
+        assert normalize_variant_for_comparison(catalog, "Grün") == "green"
+        assert normalize_variant_for_comparison(catalog, "Bacterium Tela - Kobalt") == "cobalt"
+        assert normalize_variant_for_comparison(catalog, "Pfirsichfarben") == "peach"
+        assert normalize_variant_for_comparison(catalog, "Weinrot") == "maroon"
+
+        let rocky = EstimatorParams {
+            atmosphere: "CarbonDioxide",
+            temp_k: 180.0,
+            gravity_g: 0.20,
+            planet_type: "rocky_body",
+            volcanism: "",
+            distance_ls: 80.0,
+            star_class: "K",
+            system_has: empty_system_has(),
+            materials: [],
+        }
+        let estimated = estimate_possible_genera(catalog, rocky)
+        let names = estimated_species_names(estimated.clone())
+        assert names.contains("Bacterium Aurasus")
+        assert names.contains("Aleoida Arcus")
+        assert names.contains("Tussock Caputus")
+        // Sample spacing is 150-500 m; a body 80 Ls from its star must still estimate Bacterium.
+        assert names.contains("Bacterium Tela")
+
+        let heavy = EstimatorParams {
+            atmosphere: "CarbonDioxide",
+            temp_k: 180.0,
+            gravity_g: 0.40,
+            planet_type: "rocky_body",
+            volcanism: "",
+            distance_ls: 1200.0,
+            star_class: "G",
+            system_has: empty_system_has(),
+            materials: [],
+        }
+        let heavy_names = estimated_species_names(estimate_possible_genera(catalog, heavy))
+        assert !heavy_names.contains("Aleoida Arcus")
+        assert heavy_names.contains("Bacterium Aurasus")
+
+        let hmc = EstimatorParams {
+            atmosphere: "Ammonia",
+            temp_k: 162.0,
+            gravity_g: 0.23,
+            planet_type: "high_metal_content_world",
+            volcanism: "",
+            distance_ls: 900.0,
+            star_class: "K",
+            system_has: empty_system_has(),
+            materials: [],
+        }
+        let hmc_est = estimate_possible_genera(catalog, hmc)
+        let hmc_names = estimated_species_names(hmc_est.clone())
+        assert hmc_names.contains("Tussock Divisa")
+        assert hmc_est.len() > 0
+        let first = hmc_est[0]
+        assert first.value_min <= first.value_max
+
+        let electricae = EstimatorParams {
+            atmosphere: "Argon",
+            temp_k: 98.0,
+            gravity_g: 0.21,
+            planet_type: "icy_body",
+            volcanism: "",
+            distance_ls: 6800.0,
+            star_class: "A",
+            system_has: empty_system_has(),
+            materials: [],
+        }
+        assert estimated_species_names(estimate_possible_genera(catalog, electricae)).contains("Electricae Pluma")
+
+        let tela = EstimatorParams {
+            atmosphere: "CarbonDioxide",
+            temp_k: 316.0,
+            gravity_g: 0.55,
+            planet_type: "high_metal_content_world",
+            volcanism: "",
+            distance_ls: 81.0,
+            star_class: "M",
+            system_has: empty_system_has(),
+            materials: ["Tin"],
+        }
+        let tela_est = estimate_possible_genera(catalog, tela)
+        let tela_hit = find_possible(tela_est, "Bacterium Tela")
+        assert tela_hit is .Some(_)
+        if tela_hit is .Some(p) {
+            assert p.variant_color == "Cobalt"
+            assert p.base_value == 1949000
+        }
+    }
+}
+
+test "issue regressions estimate every scanned species except flagged reports" {
+    provide { std.sys.Host } {
+        let catalog = load_catalog()?
+        let issues = load_issues()?
+        assert issues.len() == 93
+        let resolved: i64 = 0
+        let flagged: i64 = 0
+        for issue in issues {
+            if issue.flagged {
+                flagged += 1
+                assert issue.number == 114
+                continue
+            }
+            let estimated = estimate_issue(catalog, issue.clone())
+            let scanned_species = find_species_in_text(catalog, issue.scanned)
+            assert scanned_species.len() > 0
+            for species in scanned_species {
+                let hit = find_possible(estimated.clone(), species.clone())
+                assert hit is .Some(_)
+                if hit is .Some(p) && issue.primary_orbit {
+                    let color = color_after_species(catalog, issue.scanned, species)
+                    if !color.is_empty() && !p.variant_color.is_empty() {
+                        let colors = ascii_lower(p.variant_color)
+                        assert colors.contains(color)
+                    }
+                }
+            }
+            resolved += 1
+        }
+        assert flagged == 1
+        assert resolved == 92
+    }
+}
+
+test "credit ranges cover scanned high-value species" {
+    provide { std.sys.Host } {
+        let catalog = load_catalog()?
+        let params = EstimatorParams {
+            atmosphere: "SulphurDioxide",
+            temp_k: 270.0,
+            gravity_g: 0.49,
+            planet_type: "high_metal_content_world",
+            volcanism: "",
+            distance_ls: 335.0,
+            star_class: "K",
+            system_has: empty_system_has(),
+            materials: [],
+        }
+        let estimated = estimate_possible_genera(catalog, params)
+        let hit = find_possible(estimated.clone(), "Stratum Tectonicas")
+        assert hit is .Some(_)
+        if hit is .Some(p) { assert p.base_value == 19010800 }
+        let found = false
+        for g in estimated.clone() {
+            if g.genus == "Stratum" {
+                assert g.value_min <= 19010800
+                assert g.value_max >= 19010800
+                found = true
+            }
+        }
+        assert found
+    }
+}

@@ -144,15 +144,17 @@ test "sol maps to Inner Orion Spur" {
 }
 
 test "exobiology estimator and sample distances" {
-    let genera = estimate_genera(BodyBioInput {
-        planet_class: "Rocky body",
-        atmosphere: "CarbonDioxide",
-        gravity: 0.2,
-        temperature: 180.0,
-        volcanism: "",
-    })
-    assert genera.contains("Bacterium")
-    assert min_sample_distance_m("Bacterium") == 500
+    provide { std.sys.Host } {
+        let genera = estimate_genera(BodyBioInput {
+            planet_class: "Rocky body",
+            atmosphere: "CarbonDioxide",
+            gravity: 0.2,
+            temperature: 180.0,
+            volcanism: "",
+        })?
+        assert genera.contains("Bacterium")
+        assert min_sample_distance_m("Bacterium") == 500
+    }
 }
 
 test "EDSM rate limit retry and memory cache helpers" {

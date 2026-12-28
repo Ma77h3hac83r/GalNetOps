@@ -1,0 +1,2285 @@
+{
+  "source": "src/shared/exobiologySpeciesData.ts",
+  "notes": [
+    "distMinLs is taken only from body_distance. min_distance_m is the Codex sample spacing and must not be compared with star distance.",
+    "Tussock species previously limited to Rocky Body also match High Metal Content Body.",
+    "Electricae is estimated from body rules; issue 49 scanned Electricae Pluma."
+  ],
+  "genera": [
+    {
+      "genus": "Aleoida",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Aleoida Arcus",
+          "value": 7252500,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "175K - 180K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Yellow",
+            "A": "Green",
+            "F": "Teal",
+            "G": "Lime",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Lime",
+            "T": "Sage",
+            "TTS": "Mauve",
+            "Y": "Teal",
+            "W": "Grey",
+            "D": "Indigo",
+            "N": "Ocher"
+          }
+        },
+        {
+          "name": "Aleoida Coronamus",
+          "value": 6284600,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "180K - 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Yellow",
+            "A": "Green",
+            "F": "Teal",
+            "G": "Lime",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Lime",
+            "T": "Sage",
+            "TTS": "Mauve",
+            "Y": "Teal",
+            "W": "Grey",
+            "D": "Indigo",
+            "N": "Ocher"
+          }
+        },
+        {
+          "name": "Aleoida Gravis",
+          "value": 12934900,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "190K - 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Yellow",
+            "A": "Green",
+            "F": "Teal",
+            "G": "Lime",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Lime",
+            "T": "Sage",
+            "TTS": "Mauve",
+            "Y": "Teal",
+            "W": "Grey",
+            "D": "Indigo",
+            "N": "Ocher"
+          }
+        },
+        {
+          "name": "Aleoida Laminiae",
+          "value": 3385200,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Yellow",
+            "A": "Green",
+            "F": "Teal",
+            "G": "Lime",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Lime",
+            "T": "Sage",
+            "TTS": "Mauve",
+            "Y": "Teal",
+            "W": "Grey",
+            "D": "Indigo",
+            "N": "Ocher"
+          }
+        },
+        {
+          "name": "Aleoida Spica",
+          "value": 3385200,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Yellow",
+            "A": "Green",
+            "F": "Teal",
+            "G": "Lime",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Lime",
+            "T": "Sage",
+            "TTS": "Mauve",
+            "Y": "Teal",
+            "W": "Grey",
+            "D": "Indigo",
+            "N": "Ocher"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Amphora Plant",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Amphora Plant",
+          "value": 3626400,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body",
+          "system_requirement": "elw,ammonia,ggWater,ggAmmonia,waterGiant",
+          "star_class": "A"
+        }
+      ]
+    },
+    {
+      "genus": "Anemone",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Anemone Blatteum Bioluminescent",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "star_class": "B"
+        },
+        {
+          "name": "Anemone Croceum",
+          "value": 3399800,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "star_class": "B, A"
+        },
+        {
+          "name": "Anemone Luteolum",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "star_class": "B"
+        },
+        {
+          "name": "Anemone Prasinum Bioluminescent",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body, Rocky Body",
+          "star_class": "O"
+        },
+        {
+          "name": "Anemone Puniceum",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Ice Body, Icy Body",
+          "star_class": "O"
+        },
+        {
+          "name": "Anemone Roseum",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "star_class": "B"
+        },
+        {
+          "name": "Anemone Roseum Bioluminescent",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "star_class": "B"
+        },
+        {
+          "name": "Anemone Rubeum Bioluminescent",
+          "value": 1499900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "star_class": "B, A"
+        }
+      ]
+    },
+    {
+      "genus": "Bacterium",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Bacterium Acies",
+          "value": 1000000,
+          "min_distance_m": 500,
+          "atmosphere": "Neon",
+          "material_colors": {
+            "Antimony": "Cyan",
+            "Polonium": "Magenta",
+            "Ruthenium": "Cobalt",
+            "Technetium": "Lime",
+            "Tellurium": "White",
+            "Yttrium": "Aquamarine"
+          }
+        },
+        {
+          "name": "Bacterium Alcyoneum",
+          "value": 1658500,
+          "min_distance_m": 500,
+          "atmosphere": "Ammonia",
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Lime",
+            "G": "Emerald",
+            "K": "Green",
+            "M": "Teal",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Bacterium Aurasus",
+          "value": 1000000,
+          "min_distance_m": 500,
+          "atmosphere": "Carbon Dioxide",
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Lime",
+            "G": "Emerald",
+            "K": "Green",
+            "M": "Teal",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Bacterium Bullaris",
+          "value": 1152500,
+          "min_distance_m": 500,
+          "atmosphere": "Methane",
+          "material_colors": {
+            "Antimony": "Cobalt",
+            "Polonium": "Yellow",
+            "Ruthenium": "Aquamarine",
+            "Technetium": "Gold",
+            "Tellurium": "Lime",
+            "Yttrium": "Red"
+          }
+        },
+        {
+          "name": "Bacterium Cerbrus",
+          "value": 1689800,
+          "min_distance_m": 500,
+          "atmosphere": "Water, Sulfur Dioxide",
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Lime",
+            "G": "Emerald",
+            "K": "Green",
+            "M": "Teal",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Bacterium Informem",
+          "value": 8418000,
+          "min_distance_m": 500,
+          "atmosphere": "Nitrogen",
+          "material_colors": {
+            "Antimony": "Red",
+            "Polonium": "Lime",
+            "Ruthenium": "Gold",
+            "Technetium": "Aquamarine",
+            "Tellurium": "Yellow",
+            "Yttrium": "Cobalt"
+          }
+        },
+        {
+          "name": "Bacterium Nebulus",
+          "value": 9116600,
+          "min_distance_m": 500,
+          "atmosphere": "Helium",
+          "material_colors": {
+            "Antimony": "Magenta",
+            "Polonium": "Gold",
+            "Ruthenium": "Orange",
+            "Tellurium": "Cyan",
+            "Yttrium": "Cobalt"
+          }
+        },
+        {
+          "name": "Bacterium Omentum",
+          "value": 4638900,
+          "min_distance_m": 500,
+          "atmosphere": "Neon",
+          "volcanism": "Nitrogen, Ammonia",
+          "material_colors": {
+            "Cadmium": "Lime",
+            "Mercury": "White",
+            "Molybdenum": "Aquamarine",
+            "Niobium": "Peach",
+            "Tungsten": "Blue",
+            "Tin": "Red"
+          }
+        },
+        {
+          "name": "Bacterium Scopulum",
+          "value": 8633800,
+          "min_distance_m": 500,
+          "atmosphere": "Neon",
+          "volcanism": "Carbon, Methane",
+          "material_colors": {
+            "Cadmium": "White",
+            "Mercury": "Peach",
+            "Molybdenum": "Lime",
+            "Niobium": "Red",
+            "Tungsten": "Aquamarine",
+            "Tin": "Mulberry"
+          }
+        },
+        {
+          "name": "Bacterium Tela",
+          "value": 1949000,
+          "min_distance_m": 500,
+          "atmosphere": "Any",
+          "volcanism": "None, Helium, Iron, Silicate",
+          "material_colors": {
+            "Cadmium": "Gold",
+            "Mercury": "Orange",
+            "Molybdenum": "Yellow",
+            "Niobium": "Magenta",
+            "Tungsten": "Green",
+            "Tin": "Cobalt"
+          }
+        },
+        {
+          "name": "Bacterium Verrata",
+          "value": 3897000,
+          "min_distance_m": 500,
+          "atmosphere": "Neon",
+          "volcanism": "Water",
+          "material_colors": {
+            "Cadmium": "Peach",
+            "Mercury": "Red",
+            "Molybdenum": "White",
+            "Niobium": "Mulberry",
+            "Tungsten": "Lime",
+            "Tin": "Blue"
+          }
+        },
+        {
+          "name": "Bacterium Vesicula",
+          "value": 1000000,
+          "min_distance_m": 500,
+          "atmosphere": "Argon",
+          "material_colors": {
+            "Antimony": "Cyan",
+            "Polonium": "Orange",
+            "Ruthenium": "Mulberry",
+            "Technetium": "Gold",
+            "Tellurium": "Red",
+            "Yttrium": "Lime"
+          }
+        },
+        {
+          "name": "Bacterium Volu",
+          "value": 7774700,
+          "min_distance_m": 500,
+          "atmosphere": "Oxygen",
+          "material_colors": {
+            "Antimony": "Red",
+            "Polonium": "Aquamarine",
+            "Ruthenium": "Cobalt",
+            "Tellurium": "Cyan",
+            "Yttrium": "Gold"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Bark Mound",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Bark Mound",
+          "value": 1471900,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "volcanism": "Any"
+        }
+      ]
+    },
+    {
+      "genus": "Brain Tree",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Brain Tree Aureum",
+          "value": 3565100,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Gypseeum",
+          "value": 3565100,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "200K - 300K",
+          "planet_type": "Rocky Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Lindigoticum",
+          "value": 3565100,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "300K - 500K",
+          "planet_type": "High Metal Content Body, Rocky Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Lividum",
+          "value": 1593700,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "300K - 500K",
+          "planet_type": "Rocky Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Ostrinum",
+          "value": 3565100,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Puniceum",
+          "value": 3565100,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        },
+        {
+          "name": "Brain Tree Roseum",
+          "value": 1593700,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "200K - 500K",
+          "planet_type": "Any",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Brain Tree Viride",
+          "value": 1593700,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "100K - 270K",
+          "planet_type": "Rocky Ice Body",
+          "volcanism": "Any",
+          "system_requirement": "elw,ggWater"
+        }
+      ]
+    },
+    {
+      "genus": "Cactoida",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Cactoida Cortexum",
+          "value": 3667600,
+          "min_distance_m": 300,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Cactoida Lapis",
+          "value": 2483600,
+          "min_distance_m": 300,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Cactoida Peperatis",
+          "value": 2483600,
+          "min_distance_m": 300,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Cactoida Pullulanta",
+          "value": 3667600,
+          "min_distance_m": 300,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "180K - 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Cactoida Vermis",
+          "value": 16202800,
+          "min_distance_m": 300,
+          "atmosphere": "Water",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Clypeus",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Clypeus Lacrimam",
+          "value": 8418000,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "> 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "B": "Maroon",
+            "A": "Orange",
+            "F": "Mauve",
+            "G": "Amethyst",
+            "K": "Grey",
+            "M": "Turquoise",
+            "L": "Teal",
+            "Y": "Green",
+            "D": "Lime",
+            "N": "Yellow"
+          }
+        },
+        {
+          "name": "Clypeus Margaritus",
+          "value": 11873200,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "> 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "B": "Maroon",
+            "A": "Orange",
+            "F": "Mauve",
+            "G": "Amethyst",
+            "K": "Grey",
+            "M": "Turquoise",
+            "L": "Teal",
+            "Y": "Green",
+            "D": "Lime",
+            "N": "Yellow"
+          }
+        },
+        {
+          "name": "Clypeus Speculumi",
+          "value": 16202800,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "> 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "body_distance": "> 2,500 Ls",
+          "star_colors": {
+            "B": "Maroon",
+            "A": "Orange",
+            "F": "Mauve",
+            "G": "Amethyst",
+            "K": "Grey",
+            "M": "Turquoise",
+            "L": "Teal",
+            "Y": "Green",
+            "D": "Lime",
+            "N": "Yellow"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Concha",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Concha Aureolas",
+          "value": 7774700,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "gravity": 0.28,
+          "star_colors": {
+            "B": "Indigo",
+            "A": "Teal",
+            "F": "Grey",
+            "G": "Turquoise",
+            "K": "Red",
+            "L": "Orange",
+            "Y": "Yellow",
+            "N": "Emerald"
+          }
+        },
+        {
+          "name": "Concha Biconcavis",
+          "value": 16777215,
+          "min_distance_m": 150,
+          "atmosphere": "Nitrogen",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Peach",
+            "Polonium": "Red",
+            "Ruthenium": "Orange",
+            "Tellurium": "Yellow"
+          }
+        },
+        {
+          "name": "Concha Labiata",
+          "value": 2352400,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "< 190K",
+          "gravity": 0.28,
+          "star_colors": {
+            "B": "Indigo",
+            "A": "Teal",
+            "F": "Grey",
+            "G": "Turquoise",
+            "K": "Red",
+            "L": "Orange",
+            "Y": "Yellow",
+            "N": "Emerald"
+          }
+        },
+        {
+          "name": "Concha Renibus",
+          "value": 4572400,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "180K - 195K",
+          "gravity": 0.28,
+          "material_colors": {
+            "Cadmium": "Red",
+            "Mercury": "Mulberry",
+            "Molybdenum": "Peach",
+            "Niobium": "Blue",
+            "Tungsten": "White",
+            "Tin": "Aquamarine"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Crystalline Shard",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Crystalline Shard",
+          "value": 3626400,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "temp": "0K - 273K",
+          "body_distance": "> 12000",
+          "system_requirement": "elw,ammonia,ggWater,ggAmmonia,waterGiant",
+          "star_class": "A, F, G, K, M, S"
+        }
+      ]
+    },
+    {
+      "genus": "Electricae",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Electricae Pluma",
+          "value": 6284600,
+          "min_distance_m": 1000,
+          "atmosphere": "Helium, Neon, Argon",
+          "planet_type": "Icy Body",
+          "gravity": 0.28,
+          "star_class": "A, N, D",
+          "material_colors": {
+            "Antimony": "Cobalt",
+            "Polonium": "Cyan",
+            "Ruthenium": "Blue",
+            "Technetium": "Magenta",
+            "Tellurium": "Red",
+            "Yttrium": "Mulberry"
+          }
+        },
+        {
+          "name": "Electricae Radialem",
+          "value": 6284600,
+          "min_distance_m": 1000,
+          "atmosphere": "Helium, Neon, Argon, Nitrogen",
+          "planet_type": "Icy Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Cyan",
+            "Polonium": "Cobalt",
+            "Ruthenium": "Blue",
+            "Technetium": "Aquamarine",
+            "Tellurium": "Magenta",
+            "Yttrium": "Green"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Fungoida",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Fungoida Bullarum",
+          "value": 3703200,
+          "min_distance_m": 300,
+          "atmosphere": "Argon",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Red",
+            "Polonium": "Mulberry",
+            "Ruthenium": "Magenta",
+            "Technetium": "Peach",
+            "Tellurium": "Gold",
+            "Yttrium": "Orange"
+          }
+        },
+        {
+          "name": "Fungoida Gelata",
+          "value": 2680300,
+          "min_distance_m": 300,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "180K - 195K (CO2 only)",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Cadmium": "Cyan",
+            "Mercury": "Lime",
+            "Molybdenum": "Mulberry",
+            "Niobium": "Green",
+            "Tungsten": "Orange",
+            "Tin": "Red"
+          }
+        },
+        {
+          "name": "Fungoida Setisis",
+          "value": 1670100,
+          "min_distance_m": 300,
+          "atmosphere": "Ammonia, Methane",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Peach",
+            "Polonium": "White",
+            "Ruthenium": "Gold",
+            "Technetium": "Lime",
+            "Tellurium": "Yellow",
+            "Yttrium": "Orange"
+          }
+        },
+        {
+          "name": "Fungoida Stabitis",
+          "value": 2680300,
+          "min_distance_m": 300,
+          "atmosphere": "Carbon Dioxide, Water",
+          "temp": "180K - 195K (CO2 only)",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Cadmium": "Blue",
+            "Mercury": "Green",
+            "Molybdenum": "Magenta",
+            "Niobium": "White",
+            "Tungsten": "Peach",
+            "Tin": "Orange"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Osseus",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Osseus Cornibus",
+          "value": 1483000,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "180K - 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "A": "Lime",
+            "F": "Turquoise",
+            "G": "Grey",
+            "K": "Indigo",
+            "T": "Emerald",
+            "TTS": "Green"
+          }
+        },
+        {
+          "name": "Osseus Discus",
+          "value": 12934900,
+          "min_distance_m": 800,
+          "atmosphere": "Water",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "material_colors": {
+            "Cadmium": "White",
+            "Mercury": "Lime",
+            "Molybdenum": "Peach",
+            "Niobium": "Aquamarine",
+            "Tungsten": "Red",
+            "Tin": "Blue"
+          }
+        },
+        {
+          "name": "Osseus Fractus",
+          "value": 4027800,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "180K - 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "A": "Lime",
+            "F": "Turquoise",
+            "G": "Grey",
+            "K": "Indigo",
+            "T": "Emerald",
+            "TTS": "Green"
+          }
+        },
+        {
+          "name": "Osseus Pellebantus",
+          "value": 9739000,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "190K - 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "A": "Lime",
+            "F": "Turquoise",
+            "G": "Grey",
+            "K": "Indigo",
+            "T": "Emerald",
+            "TTS": "Green"
+          }
+        },
+        {
+          "name": "Osseus Pumice",
+          "value": 3156300,
+          "min_distance_m": 800,
+          "atmosphere": "Methane, Argon, Nitrogen",
+          "temp": "Any",
+          "planet_type": "Rocky Ice Body",
+          "material_colors": {
+            "Antimony": "White",
+            "Polonium": "Peach",
+            "Ruthenium": "Gold",
+            "Technetium": "Lime",
+            "Tellurium": "Green",
+            "Yttrium": "Yellow"
+          }
+        },
+        {
+          "name": "Osseus Spiralis",
+          "value": 2404700,
+          "min_distance_m": 800,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "A": "Lime",
+            "F": "Turquoise",
+            "G": "Grey",
+            "K": "Indigo",
+            "T": "Emerald",
+            "TTS": "Green"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Recepta",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Recepta Conditivus",
+          "value": 14313700,
+          "min_distance_m": 150,
+          "atmosphere": "Sulfur Dioxide",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Mulberry",
+            "Polonium": "Cyan",
+            "Ruthenium": "Aquamarine",
+            "Technetium": "Green",
+            "Tellurium": "Lime",
+            "Yttrium": "Cobalt"
+          }
+        },
+        {
+          "name": "Recepta Deltahedronix",
+          "value": 16202800,
+          "min_distance_m": 150,
+          "atmosphere": "Sulfur Dioxide",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Mulberry",
+            "Polonium": "Cyan",
+            "Ruthenium": "Aquamarine",
+            "Technetium": "Green",
+            "Tellurium": "Lime",
+            "Yttrium": "Cobalt"
+          }
+        },
+        {
+          "name": "Recepta Umbrux",
+          "value": 12934900,
+          "min_distance_m": 150,
+          "atmosphere": "Sulfur Dioxide",
+          "planet_type": "All Types",
+          "gravity": 0.28,
+          "material_colors": {
+            "Antimony": "Mulberry",
+            "Polonium": "Cyan",
+            "Ruthenium": "Aquamarine",
+            "Technetium": "Green",
+            "Tellurium": "Lime",
+            "Yttrium": "Cobalt"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Sinuous Tuber",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Sinuous Tuber Albidum",
+          "value": 3425600,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Blatteum",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Caeruleum",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Lindigoticum",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Rocky Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Prasinum",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Roseus",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Any",
+          "volcanism": "Silicate Magma"
+        },
+        {
+          "name": "Sinuous Tuber Violaceum",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any"
+        },
+        {
+          "name": "Sinuous Tuber Viride",
+          "value": 1514500,
+          "min_distance_m": 100,
+          "atmosphere": "None",
+          "planet_type": "Metal Rich Body, High Metal Content Body",
+          "volcanism": "Any"
+        }
+      ]
+    },
+    {
+      "genus": "Stratum",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Stratum Araneamus",
+          "value": 2448900,
+          "min_distance_m": 500,
+          "atmosphere": "Sulfur Dioxide",
+          "temp": "> 165K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Cucumisis",
+          "value": 16202800,
+          "min_distance_m": 500,
+          "atmosphere": "Sulfur Dioxide, Carbon Dioxide",
+          "temp": "> 190K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Excutitus",
+          "value": 2448900,
+          "min_distance_m": 500,
+          "atmosphere": "Sulfur Dioxide, Carbon Dioxide",
+          "temp": "165K - 190K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Frigus",
+          "value": 2637500,
+          "min_distance_m": 500,
+          "atmosphere": "Sulfur Dioxide, Carbon Dioxide",
+          "temp": "> 190K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Laminamus",
+          "value": 2788300,
+          "min_distance_m": 500,
+          "atmosphere": "Ammonia",
+          "temp": "> 165K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Limaxus",
+          "value": 1362000,
+          "min_distance_m": 500,
+          "atmosphere": "Sulfur Dioxide, Carbon Dioxide",
+          "temp": "165K - 190K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Paleas",
+          "value": 1362000,
+          "min_distance_m": 500,
+          "atmosphere": "Carbon Dioxide, Sulfur Dioxide, Ammonia, Water",
+          "temp": "> 165K",
+          "planet_type": "Rocky Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        },
+        {
+          "name": "Stratum Tectonicas",
+          "value": 19010800,
+          "min_distance_m": 500,
+          "atmosphere": "Any",
+          "temp": "> 165K",
+          "planet_type": "High Metal Content Body",
+          "star_colors": {
+            "F": "Emerald",
+            "K": "Lime",
+            "M": "Green",
+            "T": "Grey",
+            "TTS": "Amethyst",
+            "D": "Mauve"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Thargoid",
+      "estimate": false,
+      "species": [
+        {
+          "name": "Thargoid Spires",
+          "value": 2247100,
+          "min_distance_m": 100
+        },
+        {
+          "name": "Thargoid Mega Barnacles",
+          "value": 2313500,
+          "min_distance_m": 100
+        },
+        {
+          "name": "Thargoid Coral Tree",
+          "value": 1896800,
+          "min_distance_m": 100
+        },
+        {
+          "name": "Thargoid Coral Root",
+          "value": 1924600,
+          "min_distance_m": 100
+        }
+      ]
+    },
+    {
+      "genus": "Tubus",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Tubus Cavas",
+          "value": 11873200,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "160K - 190K",
+          "planet_type": "Rocky Body",
+          "gravity": 0.16,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald, Maroon",
+            "M": "Amethyst, Teal",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Tubus Compagibus",
+          "value": 7774700,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "160K - 190K",
+          "planet_type": "Rocky Body",
+          "gravity": 0.16,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Tubus Conifer",
+          "value": 2415500,
+          "min_distance_m": 800,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "160K - 190K",
+          "planet_type": "Rocky Body",
+          "gravity": 0.16,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Tubus Rosarium",
+          "value": 2637500,
+          "min_distance_m": 800,
+          "atmosphere": "Ammonia",
+          "temp": "> 160K",
+          "planet_type": "Rocky Body",
+          "gravity": 0.16,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Tubus Sororibus",
+          "value": 5727600,
+          "min_distance_m": 800,
+          "atmosphere": "Ammonia, Carbon Dioxide",
+          "temp": "160K - 190K",
+          "planet_type": "High Metal Content Body",
+          "gravity": 0.16,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald, Maroon",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Fonticulua",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Fonticulua Campestris",
+          "value": 1000000,
+          "min_distance_m": 500,
+          "atmosphere": "Argon",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Fonticulua Digitos",
+          "value": 1804100,
+          "min_distance_m": 500,
+          "atmosphere": "Methane",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Fonticulua Fluctus",
+          "value": 16777215,
+          "min_distance_m": 500,
+          "atmosphere": "Oxygen",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Fonticulua Lapida",
+          "value": 3111000,
+          "min_distance_m": 500,
+          "atmosphere": "Nitrogen",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Fonticulua Segmentatus",
+          "value": 19010800,
+          "min_distance_m": 500,
+          "atmosphere": "Neon",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        },
+        {
+          "name": "Fonticulua Upupam",
+          "value": 5727600,
+          "min_distance_m": 500,
+          "atmosphere": "Argon-Rich",
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Grey",
+            "B": "Lime",
+            "A": "Green",
+            "F": "Yellow",
+            "G": "Teal",
+            "K": "Emerald",
+            "M": "Amethyst",
+            "L": "Mauve",
+            "T": "Orange",
+            "TTS": "Red",
+            "Y": "Ocher",
+            "W": "Indigo",
+            "D": "Turquoise",
+            "N": "Sage"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Fumerola",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Fumerola Aquatis",
+          "value": 6284600,
+          "min_distance_m": 100,
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "volcanism": "Water",
+          "star_colors": {
+            "O": "Green",
+            "B": "Lime",
+            "A": "Yellow",
+            "F": "Aquamarine",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Ocher",
+            "D": "Indigo",
+            "N": "Grey"
+          }
+        },
+        {
+          "name": "Fumerola Carbosis",
+          "value": 6284600,
+          "min_distance_m": 100,
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "volcanism": "Methane, Carbon Dioxide",
+          "star_colors": {
+            "O": "Green",
+            "B": "Lime",
+            "A": "Yellow",
+            "F": "Aquamarine",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Ocher",
+            "D": "Indigo",
+            "N": "Grey"
+          }
+        },
+        {
+          "name": "Fumerola Extremus",
+          "value": 16202800,
+          "min_distance_m": 100,
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "volcanism": "Silicate, Iron, Rocky",
+          "star_colors": {
+            "O": "Green",
+            "B": "Lime",
+            "A": "Yellow",
+            "F": "Aquamarine",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Ocher",
+            "D": "Indigo",
+            "N": "Grey"
+          }
+        },
+        {
+          "name": "Fumerola Nitris",
+          "value": 7500900,
+          "min_distance_m": 100,
+          "planet_type": "Icy Body, Rocky Ice Body",
+          "volcanism": "Nitrogen, Ammonia",
+          "star_colors": {
+            "O": "Green",
+            "B": "Lime",
+            "A": "Yellow",
+            "F": "Aquamarine",
+            "G": "Teal",
+            "K": "Turquoise",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Ocher",
+            "D": "Indigo",
+            "N": "Grey"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Frutexa",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Frutexa Acus",
+          "value": 7774700,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Collum",
+          "value": 1639800,
+          "min_distance_m": 150,
+          "atmosphere": "Sulfur Dioxide",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Fera",
+          "value": 1632500,
+          "min_distance_m": 150,
+          "atmosphere": "Carbon Dioxide",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Flabellum",
+          "value": 1808900,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Flammasis",
+          "value": 10326000,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Metallicum",
+          "value": 1632500,
+          "min_distance_m": 150,
+          "atmosphere": "Ammonia, Carbon Dioxide",
+          "planet_type": "High Metal Content Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        },
+        {
+          "name": "Frutexa Sponsae",
+          "value": 5988000,
+          "min_distance_m": 150,
+          "atmosphere": "Water",
+          "planet_type": "Rocky Body",
+          "gravity": 0.28,
+          "star_colors": {
+            "O": "Turquoise",
+            "B": "Grey",
+            "A": "Yellow",
+            "F": "Green",
+            "G": "Lime",
+            "K": "Turquoise, Indigo",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Red",
+            "TTS": "Maroon",
+            "Y": "Mauve",
+            "W": "Amethyst",
+            "D": "Ocher",
+            "N": "Indigo"
+          }
+        }
+      ]
+    },
+    {
+      "genus": "Tussock",
+      "estimate": true,
+      "species": [
+        {
+          "name": "Tussock Albata",
+          "value": 3252500,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "175K - 180K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Capillum",
+          "value": 7025800,
+          "min_distance_m": 200,
+          "atmosphere": "Methane, Argon",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Caputus",
+          "value": 3472400,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "180K - 190K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Catena",
+          "value": 1766600,
+          "min_distance_m": 200,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Cultro",
+          "value": 1766600,
+          "min_distance_m": 200,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Divisa",
+          "value": 1766600,
+          "min_distance_m": 200,
+          "atmosphere": "Ammonia",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Ignis",
+          "value": 1849000,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "160K - 170K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Pennata",
+          "value": 5853800,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "145K - 155K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Pennatis",
+          "value": 1000000,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "< 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Propagito",
+          "value": 1000000,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "< 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Serrati",
+          "value": 4447100,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "170K - 175K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Stigmasis",
+          "value": 19010800,
+          "min_distance_m": 200,
+          "atmosphere": "Sulfur Dioxide",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Triticum",
+          "value": 7774700,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "190K - 195K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Ventusa",
+          "value": 3277700,
+          "min_distance_m": 200,
+          "atmosphere": "Carbon Dioxide",
+          "temp": "155K - 160K",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        },
+        {
+          "name": "Tussock Virgam",
+          "value": 14313700,
+          "min_distance_m": 200,
+          "atmosphere": "Water",
+          "temp": "Any",
+          "planet_type": "Rocky Body, High Metal Content Body",
+          "star_colors": {
+            "F": "Yellow",
+            "G": "Lime",
+            "K": "Green",
+            "M": "Emerald",
+            "L": "Sage",
+            "T": "Teal",
+            "D": "Maroon"
+          }
+        }
+      ]
+    }
+  ],
+  "variant_aliases": {
+    "smaragd": "emerald",
+    "smaragdgroen": "emerald",
+    "émeraude": "emerald",
+    "smeraldo": "emerald",
+    "esmeralda": "emerald",
+    "grau": "grey",
+    "grijs": "grey",
+    "gris": "grey",
+    "grigio": "grey",
+    "grün": "green",
+    "gruen": "green",
+    "groen": "green",
+    "vert": "green",
+    "verde": "green",
+    "dunkelgrün": "dark green",
+    "dunkelgruen": "dark green",
+    "donkergroen": "dark green",
+    "vertfonce": "dark green",
+    "hellgrün": "light green",
+    "hellgruen": "light green",
+    "lichtgroen": "light green",
+    "gelb": "yellow",
+    "geel": "yellow",
+    "jaune": "yellow",
+    "giallo": "yellow",
+    "amarillo": "yellow",
+    "goldgelb": "golden yellow",
+    "goudgeel": "golden yellow",
+    "gold": "gold",
+    "goud": "gold",
+    "doré": "gold",
+    "oro": "gold",
+    "dorado": "gold",
+    "blau": "blue",
+    "blauw": "blue",
+    "bleu": "blue",
+    "blu": "blue",
+    "azul": "blue",
+    "türkis": "turquoise",
+    "tuerkis": "turquoise",
+    "turkoois": "turquoise",
+    "turquoise": "turquoise",
+    "turchese": "turquoise",
+    "turquesa": "turquoise",
+    "orange": "orange",
+    "oranje": "orange",
+    "arancione": "orange",
+    "naranja": "orange",
+    "rot": "red",
+    "rood": "red",
+    "rouge": "red",
+    "rosso": "red",
+    "rojo": "red",
+    "rosa": "pink",
+    "pink": "pink",
+    "roze": "pink",
+    "rose": "pink",
+    "violett": "violet",
+    "violet": "violet",
+    "paars": "violet",
+    "viola": "violet",
+    "violeta": "violet",
+    "lila": "violet",
+    "purpur": "purple",
+    "pourpre": "purple",
+    "porpora": "purple",
+    "púrpura": "purple",
+    "purpura": "purple",
+    "braun": "brown",
+    "bruin": "brown",
+    "marron": "brown",
+    "marrone": "brown",
+    "ocker": "ocher",
+    "oker": "ocher",
+    "ocre": "ocher",
+    "ocra": "ocher",
+    "beige": "beige",
+    "schwarz": "black",
+    "zwart": "black",
+    "noir": "black",
+    "nero": "black",
+    "negro": "black",
+    "weiss": "white",
+    "weiß": "white",
+    "wit": "white",
+    "blanc": "white",
+    "bianco": "white",
+    "blanco": "white",
+    "silber": "silver",
+    "zilver": "silver",
+    "argent": "silver",
+    "argento": "silver",
+    "plata": "silver",
+    "bronze": "bronze",
+    "brons": "bronze",
+    "bronzo": "bronze",
+    "bronce": "bronze",
+    "kupfer": "copper",
+    "koper": "copper",
+    "cuivre": "copper",
+    "rame": "copper",
+    "cobre": "copper",
+    "limette": "lime",
+    "limoen": "lime",
+    "lime": "lime",
+    "lima": "lime",
+    "cyan": "cyan",
+    "cyaan": "cyan",
+    "ciano": "cyan",
+    "magenta": "magenta",
+    "creme": "cream",
+    "crème": "cream",
+    "crema": "cream",
+    "blaugrün": "teal",
+    "blaugruen": "teal",
+    "pfirsichfarben": "peach",
+    "kobalt": "cobalt",
+    "aquamarin": "aquamarine",
+    "maulbeerfarben": "mulberry",
+    "weinrot": "maroon",
+    "graugrün": "sage",
+    "graugruen": "sage",
+    "peach": "peach",
+    "cobalt": "cobalt",
+    "aquamarine": "aquamarine",
+    "mulberry": "mulberry",
+    "maroon": "maroon",
+    "sage": "sage",
+    "teal": "teal",
+    "emerald": "emerald",
+    "indigo": "indigo",
+    "ocher": "ocher",
+    "ochre": "ocher",
+    "mauve": "mauve",
+    "amethyst": "amethyst",
+    "dark green": "dark green",
+    "light green": "light green",
+    "dark blue": "dark blue",
+    "light blue": "light blue",
+    "dark orange": "dark orange",
+    "golden yellow": "golden yellow",
+    "ochre yellow": "ochre yellow"
+  },
+  "species_aliases": {
+    "roseum-windenknollen": "Sinuous Tuber Roseus",
+    "prasinum-windenknollen": "Sinuous Tuber Prasinum",
+    "blatteum-windenknollen": "Sinuous Tuber Blatteum",
+    "caeruleum-windenknollen": "Sinuous Tuber Caeruleum",
+    "lindigoticum-windenknollen": "Sinuous Tuber Lindigoticum",
+    "albidum-windenknollen": "Sinuous Tuber Albidum",
+    "violaceum-windenknollen": "Sinuous Tuber Violaceum",
+    "viride-windenknollen": "Sinuous Tuber Viride"
+  }
+}

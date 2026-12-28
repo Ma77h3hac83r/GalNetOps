@@ -13,9 +13,9 @@ pub fn biological_value(species: str) -> i64 {
     if key == "bacterium_bullaris" { return 1152500 }
     if key == "bacterium_cerbrus" { return 1689800 }
     if key == "bacterium_informem" { return 8418000 }
-    if key == "bacterium_nebulus" { return 5289900 }
+    if key == "bacterium_nebulus" { return 9116600 }
     if key == "bacterium_omentum" { return 4638900 }
-    if key == "bacterium_scopulum" { return 4934500 }
+    if key == "bacterium_scopulum" { return 8633800 }
     if key == "bacterium_tela" { return 1949000 }
     if key == "bacterium_verrata" { return 3897000 }
     if key == "bacterium_vesicula" { return 1000000 }
@@ -29,14 +29,14 @@ pub fn biological_value(species: str) -> i64 {
     if key == "clypeus_margaritus" { return 11873200 }
     if key == "clypeus_speculumi" { return 16202800 }
     if key == "concha_aureolas" { return 7774700 }
-    if key == "concha_biconcavis" { return 19010800 }
+    if key == "concha_biconcavis" { return 16777215 }
     if key == "concha_labiata" { return 2352400 }
     if key == "concha_renibus" { return 4572400 }
     if key == "electricae_pluma" { return 6284600 }
     if key == "electricae_radialem" { return 6284600 }
     if key == "fonticulua_campestris" { return 1000000 }
-    if key == "fonticulua_digitos" { return 5988900 }
-    if key == "fonticulua_fluctus" { return 20000000 }
+    if key == "fonticulua_digitos" { return 1804100 }
+    if key == "fonticulua_fluctus" { return 16777215 }
     if key == "fonticulua_lapida" { return 3111000 }
     if key == "fonticulua_segmentatus" { return 19010800 }
     if key == "fonticulua_upupam" { return 5727600 }
@@ -52,7 +52,7 @@ pub fn biological_value(species: str) -> i64 {
     if key == "fumerola_extremus" { return 16202800 }
     if key == "fumerola_nitris" { return 7500900 }
     if key == "fungoida_bullarum" { return 3703200 }
-    if key == "fungoida_gelata" { return 3330300 }
+    if key == "fungoida_gelata" { return 2680300 }
     if key == "fungoida_setisis" { return 1670100 }
     if key == "fungoida_stabitis" { return 2680300 }
     if key == "osseus_cornibus" { return 1483000 }
