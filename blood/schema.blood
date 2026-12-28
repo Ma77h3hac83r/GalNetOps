@@ -167,8 +167,15 @@ pub fn upsert_body(system_id: i64, scan: Scan, raw: str) -> i64 needs { sql.Db }
     let landable: i64 = if scan.Landable ?? false { 1 } else { 0 }
     let discovered: i64 = if scan.WasDiscovered ?? false { 1 } else { 0 }
     let mapped: i64 = if scan.WasMapped ?? false { 1 } else { 0 }
+    let footfall: i64 = if scan.WasFootfalled ?? false { 1 } else { 0 }
+    let terraform = scan.TerraformState.clone() ?? ""
+    let terraformable: i64 = if ascii_lower(terraform).contains("terraformable") { 1 } else { 0 }
+    let raw_g = scan.SurfaceGravity ?? 0.0
+    // Journals report SurfaceGravity in m/s^2. Store g, matching the Electron mapper.
+    let gravity = if raw_g > 3.0 { raw_g / 9.81 } else { raw_g }
+    let scan_value = calculate_scan_value(sub.clone(), terraformable == 1, discovered == 1, mapped == 1, mapped == 1).final_value
     sql.exec(
-        "INSERT INTO bodies(system_id, body_id, name, body_type, sub_type, distance_ls, mass, radius, gravity, temperature, atmosphere_type, volcanism, landable, was_discovered, was_mapped, scan_type, raw_json, semi_major_axis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(system_id, body_id) DO UPDATE SET name = excluded.name, scan_type = excluded.scan_type, raw_json = excluded.raw_json",
+        "INSERT INTO bodies(system_id, body_id, name, body_type, sub_type, distance_ls, mass, radius, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, was_footfalled, scan_type, scan_value, raw_json, semi_major_axis) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(system_id, body_id) DO UPDATE SET name = excluded.name, sub_type = excluded.sub_type, distance_ls = excluded.distance_ls, mass = excluded.mass, radius = excluded.radius, gravity = excluded.gravity, temperature = excluded.temperature, atmosphere_type = excluded.atmosphere_type, volcanism = excluded.volcanism, landable = excluded.landable, terraformable = excluded.terraformable, was_discovered = excluded.was_discovered, was_mapped = excluded.was_mapped, was_footfalled = excluded.was_footfalled, scan_type = excluded.scan_type, scan_value = excluded.scan_value, raw_json = excluded.raw_json",
         [
             sql.int(system_id),
             sql.int(scan.BodyID),
@@ -178,14 +185,17 @@ pub fn upsert_body(system_id: i64, scan: Scan, raw: str) -> i64 needs { sql.Db }
             sql.real(scan.DistanceFromArrivalLS),
             sql.real(scan.MassEM ?? (scan.StellarMass ?? 0.0)),
             sql.real(scan.Radius ?? 0.0),
-            sql.real(scan.SurfaceGravity ?? 0.0),
+            sql.real(gravity),
             sql.real(scan.SurfaceTemperature ?? 0.0),
             sql.text(scan.AtmosphereType.clone() ?? ""),
             sql.text(scan.Volcanism.clone() ?? ""),
             sql.int(landable),
+            sql.int(terraformable),
             sql.int(discovered),
             sql.int(mapped),
+            sql.int(footfall),
             sql.text(scan.ScanType.clone()),
+            sql.int(scan_value),
             sql.text(raw),
             sql.real(scan.SemiMajorAxis ?? 0.0),
         ],
@@ -301,7 +311,10 @@ pub fn ingest_events(events: Vec<JournalEvent>) needs { sql.Db } fails { sql.Err
                 }
             },
             .CodexEntry(entry) => upsert_codex(entry)?,
-            .LoadGame(_) => put_setting("schema_version", "11")?,
+            .LoadGame(game) => {
+                put_setting("schema_version", "11")?
+                put_setting("commander", game.Commander.clone())?
+            },
             .Location(loc) => {
                 let _ = upsert_system(loc.SystemAddress, loc.StarSystem.clone(), loc.StarPos.clone(), loc.timestamp.clone())?
             },
@@ -325,8 +338,16 @@ pub fn ingest_events(events: Vec<JournalEvent>) needs { sql.Db } fails { sql.Err
             .Touchdown(_) => (),
             .Liftoff(_) => (),
             .Disembark(_) => (),
-            .Rank(_) => (),
-            .Progress(_) => (),
+            .Rank(rank) => {
+                put_setting("rank_combat", "${rank.Combat}")?
+                put_setting("rank_trade", "${rank.Trade}")?
+                put_setting("rank_explore", "${rank.Explore}")?
+                put_setting("rank_exobiologist", "${rank.Exobiologist}")?
+            },
+            .Progress(progress) => {
+                put_setting("progress_explore", "${progress.Explore}")?
+                put_setting("progress_exobiologist", "${progress.Exobiologist}")?
+            },
             .Reputation(_) => (),
             .Powerplay(_) => (),
             .Promotion(_) => (),

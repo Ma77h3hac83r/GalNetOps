@@ -1,0 +1,379 @@
+namespace galnetops
+
+@derive(Copy, Eq, Show)
+pub enum Tab { Explorer, RouteHistory, RoutePlanner, Statistics, Codex, Settings }
+
+@derive(Eq, Show)
+pub enum Msg {
+    Pick(u64),
+    ToggleTheme,
+    SetTheme(str),
+    Search(str),
+    SelectSystem(i64),
+    SelectBody(i64),
+    HistoryQuery(str),
+    HistorySession(str),
+    ExportHistory(str),
+    PlannerName(str),
+    PlannerCategory(str),
+    AddWaypoint,
+    MoveWaypoint(i64),
+    RemoveWaypoint(u64),
+    ClearWaypoints,
+    AddPoi(u64),
+    CodexFilter(str),
+    JournalPath(str),
+    UseCandidate(u64),
+    DetectPath,
+    Backfill,
+    ToggleEdsm,
+    ToggleSpoiler,
+    BackupPath(str),
+    ImportPath(str),
+    Backup,
+    ImportDb,
+    AskClear,
+    ConfirmClear,
+    CancelClear,
+    OpenSetup,
+    CloseSetup,
+    Tick,
+}
+
+@derive(Eq, Show)
+pub struct Waypoint {
+    pub name: str,
+    pub category: str,
+}
+
+pub struct UiState {
+    pub tab: u64,
+    pub theme: CarbonMode,
+    pub setup_open: bool,
+    pub commander: str,
+    pub system_name: str,
+    pub region_name: str,
+    pub system_id: i64,
+    pub body_count: i64,
+    pub system_value: i64,
+    pub search: str,
+    pub search_hits: Vec<SystemRow>,
+    pub bodies: Vec<BodyDetailRow>,
+    pub selected_body: i64,
+    pub biologicals: Vec<BioRow>,
+    pub predictions: Vec<str>,
+    pub predict_min: i64,
+    pub predict_max: i64,
+    pub history_query: str,
+    pub history_session: str,
+    pub history: Vec<RouteExportRow>,
+    pub history_list: ui.VList,
+    pub planner_name: str,
+    pub planner_category: str,
+    pub waypoints: Vec<Waypoint>,
+    pub pois: Vec<GecPoi>,
+    pub stats: UiStats,
+    pub ranks: Vec<str>,
+    pub rare: Vec<str>,
+    pub body_types: Vec<NameCountRow>,
+    pub genera: Vec<NameCountRow>,
+    pub codex_filter: str,
+    pub codex: Vec<CodexDetailRow>,
+    pub codex_list: ui.VList,
+    pub journal_path: str,
+    pub candidates: Vec<str>,
+    pub edsm_enabled: bool,
+    pub edsm_spoiler_free: bool,
+    pub backup_path: str,
+    pub import_path: str,
+    pub confirm_clear: bool,
+    pub status: str,
+    pub db_path: str,
+    pub watch_armed: bool,
+    pub catalog_ready: bool,
+}
+
+pub fn tab_labels() -> [str; 6] {
+    ["Explorer", "Route History", "Route Planner", "Statistics", "Codex", "Settings"]
+}
+
+pub fn tab_from_index(i: u64) -> Tab {
+    match i {
+        0 => .Explorer,
+        1 => .RouteHistory,
+        2 => .RoutePlanner,
+        3 => .Statistics,
+        4 => .Codex,
+        _ => .Settings,
+    }
+}
+
+pub fn tab_title(tab: Tab) -> str {
+    match tab {
+        .Explorer => "Explorer",
+        .RouteHistory => "Route History",
+        .RoutePlanner => "Route Planner",
+        .Statistics => "Statistics",
+        .Codex => "Codex",
+        .Settings => "Settings",
+    }
+}
+
+pub fn empty_stats() -> UiStats {
+    UiStats { systems: 0, jumps: 0, distance_ly: 0.0, bodies: 0, mapped: 0, credits: 0, biologicals: 0 }
+}
+
+pub fn make_vlist(count: u64, row_pt: f32) -> ui.VList {
+    let heights: Vec<i64> = []
+    let heads: Vec<bool> = []
+    let i: u64 = 0
+    while i < count {
+        heights.push(ui.engine.units(row_pt))
+        heads.push(false)
+        i += 1
+    }
+    let cap = if count < 8 { 8 } else { count + 4 }
+    ui.VList.from(cap, 0, heights, heads, 280.0, 48.0)
+}
+
+pub fn UiState.blank(db_path: str) -> UiState {
+    UiState {
+        tab: 0,
+        theme: .Dark,
+        setup_open: true,
+        commander: "",
+        system_name: "",
+        region_name: "",
+        system_id: 0,
+        body_count: 0,
+        system_value: 0,
+        search: "",
+        search_hits: [],
+        bodies: [],
+        selected_body: -1,
+        biologicals: [],
+        predictions: [],
+        predict_min: 0,
+        predict_max: 0,
+        history_query: "",
+        history_session: "",
+        history: [],
+        history_list: make_vlist(0, 32.0),
+        planner_name: "",
+        planner_category: "Custom",
+        waypoints: [],
+        pois: [],
+        stats: empty_stats(),
+        ranks: [],
+        rare: [],
+        body_types: [],
+        genera: [],
+        codex_filter: "All",
+        codex: [],
+        codex_list: make_vlist(0, 32.0),
+        journal_path: "",
+        candidates: [],
+        edsm_enabled: true,
+        edsm_spoiler_free: false,
+        backup_path: "galnetops-backup.db",
+        import_path: "",
+        confirm_clear: false,
+        status: "",
+        db_path: db_path.clone(),
+        watch_armed: false,
+        catalog_ready: false,
+    }
+}
+
+fn setting_or(key: str, fallback: str) -> str needs { sql.Db } fails { sql.Error } {
+    get_setting(key)? ?? fallback
+}
+
+fn gravity_g(raw: f64) -> f64 {
+    if raw > 3.0 { raw / 9.81 } else { raw }
+}
+
+pub fn refresh_predictions(mut s: UiState) needs { std.sys.Fs } {
+    s.predictions = []
+    s.predict_min = 0
+    s.predict_max = 0
+    if s.selected_body < 0 { return }
+    let body = s.bodies.get_cloned(s.selected_body.to_u64()) ?? return
+    let loaded: Option<SpeciesCatalog> = try load_exobiology_species("data/exobiology_species.json")
+    let .Some(catalog) = loaded else {
+        s.status = "Exobiology data unavailable"
+        return
+    }
+    let star = ""
+    for row in s.bodies {
+        if row.body_type == "Star" { star = parse_star_class(row.sub_type ?? "") }
+    }
+    let params = EstimatorParams {
+        atmosphere: body.atmosphere_type ?? "",
+        temp_k: body.temperature ?? 0.0,
+        gravity_g: gravity_g(body.gravity ?? 0.0),
+        planet_type: body.sub_type ?? body.body_type.clone(),
+        volcanism: body.volcanism ?? "",
+        distance_ls: body.distance_ls ?? 0.0,
+        star_class: star,
+        system_has: compute_system_has(body_type_names(s.bodies)),
+        materials: [],
+    }
+    let estimated = estimate_possible_genera(catalog, params)
+    let vmin = 0
+    let vmax = 0
+    let any = false
+    for g in estimated {
+        if !any || g.value_min < vmin { vmin = g.value_min }
+        if g.value_max > vmax { vmax = g.value_max }
+        any = true
+        for p in g.possible {
+            s.predictions.push(p.full_label.clone())
+        }
+    }
+    s.predict_min = vmin
+    s.predict_max = vmax
+    s.catalog_ready = true
+}
+
+fn body_type_names(bodies: Vec<BodyDetailRow>) -> Vec<str> {
+    let out: Vec<str> = []
+    for b in bodies {
+        out.push((b.sub_type ?? b.body_type.clone()).clone())
+    }
+    out
+}
+
+pub fn load_ui_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    s.theme = carbon_mode_from_setting(setting_or("theme", "dark")?)
+    s.journal_path = setting_or("journal_path", "")?
+    s.setup_open = s.journal_path.trim().is_empty()
+    s.commander = setting_or("commander", "")?
+    s.edsm_enabled = setting_or("edsm_enabled", "1")? != "0"
+    s.edsm_spoiler_free = setting_or("edsm_spoiler_free", "0")? == "1"
+    s.waypoints = decode_waypoints(setting_or("route_waypoints", "[]")?)
+    if s.system_id == 0 {
+        if current_system()? is .Some(sys) { s.system_id = sys.id }
+    }
+    reload_system(mut s)?
+    s.search_hits = if s.search.trim().is_empty() { [] } else { search_systems(s.search.clone())? }
+    s.history = route_history_filtered(s.history_query.clone(), s.history_session.clone(), 500)?
+    s.history_list = make_vlist(s.history.len(), 32.0)
+    s.stats = ui_statistics()?
+    s.body_types = body_type_counts()?
+    s.genera = genus_counts()?
+    s.codex = codex_filtered(s.codex_filter.clone())?
+    s.codex_list = make_vlist(s.codex.len(), 32.0)
+    s.ranks = [
+        "Explore ${rank_name("explore", parse_rank(setting_or("rank_explore", "0")?))}",
+        "Exobiology ${rank_name("exobiologist", parse_rank(setting_or("rank_exobiologist", "0")?))}",
+        "Combat ${rank_name("combat", parse_rank(setting_or("rank_combat", "0")?))}",
+        "Trade ${rank_name("trade", parse_rank(setting_or("rank_trade", "0")?))}",
+    ]
+    s.rare = []
+    for row in rare_bodies()? {
+        s.rare.push("${row.name} · ${row.scan_value} CR")
+    }
+    refresh_predictions(mut s)
+}
+
+fn parse_rank(text: str) -> i64 {
+    std.num.parse_i64(text) ?? 0
+}
+
+pub fn reload_system(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    if s.system_id == 0 {
+        s.system_name = ""
+        s.bodies = []
+        s.biologicals = []
+        s.region_name = ""
+        s.body_count = 0
+        s.system_value = 0
+        return
+    }
+    let sys = sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE id = ${s.system_id}".query_opt<SystemRow>()?
+    if sys is .None {
+        s.system_id = 0
+        return
+    }
+    let .Some(row) = sys else { return }
+    s.system_name = row.name.clone()
+    s.body_count = row.body_count ?? 0
+    s.bodies = body_details(row.id)?
+    if s.body_count == 0 { s.body_count = s.bodies.len().to_i64() }
+    let value: i64 = 0
+    for b in s.bodies { value += b.scan_value }
+    s.system_value = value
+    let loaded_map: Option<RegionMapFile> = try load_region_map("data/RegionMapData.json")
+    s.region_name = ""
+    if loaded_map is .Some(map) {
+        if find_galactic_region(map, row.star_pos_x, row.star_pos_z) is .Some(found) {
+            s.region_name = found.name ?? ""
+        }
+    }
+    if s.selected_body >= s.bodies.len().to_i64() { s.selected_body = -1 }
+    if s.selected_body < 0 && s.bodies.len() > 0 { s.selected_body = 0 }
+    reload_biologicals(mut s)?
+    refresh_predictions(mut s)
+}
+
+pub fn reload_biologicals(mut s: UiState) needs { sql.Db } fails { sql.Error } {
+    s.biologicals = []
+    if s.selected_body < 0 { return }
+    let body = s.bodies.get_cloned(s.selected_body.to_u64()) ?? return
+    s.biologicals = body_biologicals(body.id)?
+}
+
+pub fn encode_waypoints(items: Vec<Waypoint>) -> str {
+    let parts: Vec<str> = []
+    for w in items {
+        parts.push("{\"name\":\"${w.name}\",\"category\":\"${w.category}\"}")
+    }
+    "[${std.text.join(parts, ",")}]"
+}
+
+@derive(std.Json)
+struct WaypointJson {
+    name: str,
+    category: str,
+}
+
+pub fn decode_waypoints(text: str) -> Vec<Waypoint> {
+    let parsed = try std.json.decode<Vec<WaypointJson>>(text)
+    let out: Vec<Waypoint> = []
+    if parsed is .Ok(rows) {
+        for row in rows {
+            out.push(Waypoint { name: row.name.clone(), category: row.category.clone() })
+        }
+    }
+    out
+}
+
+pub fn history_csv(rows: Vec<RouteExportRow>) -> str {
+    let out = "timestamp,system,jump_ly,fuel,session\n"
+    for r in rows {
+        out.push("${r.timestamp},${r.name},${r.jump_distance ?? 0.0},${r.fuel_used ?? 0.0},${r.session_id ?? ""}\n")
+    }
+    out
+}
+
+pub fn history_json(rows: Vec<RouteExportRow>) -> str {
+    let parts: Vec<str> = []
+    for r in rows {
+        parts.push("{\"timestamp\":\"${r.timestamp}\",\"system\":\"${r.name}\",\"jump_ly\":${r.jump_distance ?? 0.0}}")
+    }
+    "[${std.text.join(parts, ",")}]"
+}
+
+pub fn codex_matches(filter: str, category: str, subcategory: str) -> bool {
+    if filter == "All" { return true }
+    let blob = ascii_lower("${category} ${subcategory}")
+    match filter {
+        "Biology" => blob.contains("bio") || blob.contains("organic"),
+        "Geology" => blob.contains("geo"),
+        "Anomalies" => blob.contains("anomal") || blob.contains("lagrange") || blob.contains("phenomena"),
+        "Thargoid" => blob.contains("thargoid"),
+        "Guardian" => blob.contains("guardian"),
+        _ => true,
+    }
+}

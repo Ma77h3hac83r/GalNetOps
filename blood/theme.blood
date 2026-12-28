@@ -1,0 +1,151 @@
+namespace galnetops
+
+@derive(Copy, Eq, Show)
+pub enum CarbonMode { Dark, Light }
+
+@derive(Copy, Eq)
+pub struct CarbonTheme {
+    pub mode: CarbonMode,
+    pub background: ui.Color,
+    pub layer_01: ui.Color,
+    pub layer_02: ui.Color,
+    pub border_subtle: ui.Color,
+    pub border_strong: ui.Color,
+    pub text_primary: ui.Color,
+    pub text_secondary: ui.Color,
+    pub interactive: ui.Color,
+    pub interactive_hover: ui.Color,
+    pub info: ui.Color,
+    pub success: ui.Color,
+    pub warning: ui.Color,
+    pub error: ui.Color,
+}
+
+pub fn carbon_rgb(hex: u32) -> ui.Color {
+    ui.Color.from_rgb(hex, 1.0)
+}
+
+pub fn carbon_dark() -> CarbonTheme {
+    CarbonTheme {
+        mode: .Dark,
+        background: carbon_rgb(0x161616),
+        layer_01: carbon_rgb(0x262626),
+        layer_02: carbon_rgb(0x393939),
+        border_subtle: carbon_rgb(0x393939),
+        border_strong: carbon_rgb(0x6f6f6f),
+        text_primary: carbon_rgb(0xf4f4f4),
+        text_secondary: carbon_rgb(0xc6c6c6),
+        interactive: carbon_rgb(0x0f62fe),
+        interactive_hover: carbon_rgb(0x0353e9),
+        info: carbon_rgb(0x4589ff),
+        success: carbon_rgb(0x42be65),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xfa4d56),
+    }
+}
+
+pub fn carbon_light() -> CarbonTheme {
+    CarbonTheme {
+        mode: .Light,
+        background: carbon_rgb(0xffffff),
+        layer_01: carbon_rgb(0xf4f4f4),
+        layer_02: carbon_rgb(0xe0e0e0),
+        border_subtle: carbon_rgb(0xe0e0e0),
+        border_strong: carbon_rgb(0x8d8d8d),
+        text_primary: carbon_rgb(0x161616),
+        text_secondary: carbon_rgb(0x525252),
+        interactive: carbon_rgb(0x0f62fe),
+        interactive_hover: carbon_rgb(0x0353e9),
+        info: carbon_rgb(0x0043ce),
+        success: carbon_rgb(0x24a148),
+        warning: carbon_rgb(0xf1c21b),
+        error: carbon_rgb(0xda1e28),
+    }
+}
+
+pub fn carbon_theme(mode: CarbonMode) -> CarbonTheme {
+    match mode {
+        .Dark => carbon_dark(),
+        .Light => carbon_light(),
+    }
+}
+
+pub fn carbon_mode_name(mode: CarbonMode) -> str {
+    match mode {
+        .Dark => "dark",
+        .Light => "light",
+    }
+}
+
+pub fn carbon_mode_from_setting(value: str) -> CarbonMode {
+    if ascii_lower(value) == "light" { .Light } else { .Dark }
+}
+
+pub fn kit_mode(mode: CarbonMode) -> ui.tokens.Theme {
+    match mode {
+        .Dark => .Dark,
+        .Light => .Light,
+    }
+}
+
+pub fn carbon_panel(t: CarbonTheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.layer_01),
+        border_w: 1.0,
+        border: .Some(t.border_subtle),
+        radius: 0.0,
+        pad: ui.Insets.all(12.0),
+    }
+}
+
+pub fn carbon_header(t: CarbonTheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.layer_01),
+        border_w: 1.0,
+        border: .Some(t.border_subtle),
+        radius: 0.0,
+        pad: ui.Insets.xy(12.0, 8.0),
+    }
+}
+
+pub fn carbon_text(t: CarbonTheme, secondary: bool) -> ui.Style {
+    ui.Style {
+        color: .Some(if secondary { t.text_secondary } else { t.text_primary }),
+        font: ui.Font.sized(13.0, ui.FACE_REGULAR),
+    }
+}
+
+pub fn carbon_label(t: CarbonTheme) -> ui.Style {
+    ui.Style {
+        color: .Some(t.text_secondary),
+        font: ui.Font.sized(11.0, ui.FACE_MEDIUM),
+    }
+}
+
+pub fn carbon_button(t: CarbonTheme, primary: bool) -> ui.Style {
+    let bg = if primary { t.interactive } else { t.layer_02 }
+    let fg = if primary { carbon_rgb(0xffffff) } else { t.text_primary }
+    ui.Style {
+        bg: .Some(bg),
+        color: .Some(fg),
+        hover_bg: .Some(if primary { t.interactive_hover } else { t.border_strong }),
+        border_w: 1.0,
+        border: .Some(if primary { t.interactive } else { t.border_strong }),
+        radius: 0.0,
+        pad: ui.Insets.xy(12.0, 6.0),
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+    }
+}
+
+pub fn carbon_tab(t: CarbonTheme, active: bool) -> ui.Style {
+    ui.Style {
+        bg: .Some(if active { t.layer_02 } else { t.layer_01 }),
+        color: .Some(if active { t.text_primary } else { t.text_secondary }),
+        hover_bg: .Some(t.layer_02),
+        border_w: 1.0,
+        border: .Some(if active { t.interactive } else { t.border_subtle }),
+        radius: 0.0,
+        pad: ui.Insets.xy(10.0, 6.0),
+        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+    }
+}

@@ -1,0 +1,408 @@
+namespace galnetops
+
+fn ink(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str, secondary: bool) {
+    let st = v.style(carbon_text(t, secondary))
+    v.text(key, text, st)
+}
+
+fn section(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str) {
+    let st = v.style(carbon_label(t))
+    v.text(key, text, st)
+}
+
+fn carbon_btn(mut v: ui.View<Msg>, t: CarbonTheme, key: str, label: str, primary: bool, move msg: Msg) {
+    let st = v.style(carbon_button(t, primary))
+    v.button_styled(key, label, st, move msg)
+}
+
+fn draw_header(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let st = v.style(carbon_header(t))
+    v.col("header", ui.Box { gap: 8.0, style: st }) { mut v =>
+        v.row("brand", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+            let title = v.style(ui.Style { color: .Some(t.text_primary), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+            v.text("title", "GalNetOps", title)
+            v.spacer("grow", .Fill, .Fixed { pt: 0.0 })
+            let status = if s.commander.is_empty() { "No commander" } else { s.commander.clone() }
+            let sys = if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }
+            let region_label = if s.region_name.is_empty() { "Unknown region" } else { s.region_name.clone() }
+            ink(mut v, t, "status", "${status}  ·  ${sys}  ·  ${region_label}", true)
+            carbon_btn(mut v, t, "theme", if s.theme is .Dark { "Light" } else { "Dark" }, false, .ToggleTheme)
+            ui.kit.tooltip(mut v, "theme-tip", "Switch Carbon theme", kit_mode(s.theme))
+        }
+        v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
+            let labels = tab_labels()
+            for i in 0..labels.len() {
+                let active = s.tab == i
+                let st = v.style(carbon_tab(t, active))
+                v.button_styled("tab-${i}", labels[i], st, .Pick(i))
+            }
+        }
+    }
+}
+
+fn selected_body(s: UiState) -> Option<BodyDetailRow> {
+    if s.selected_body < 0 { return .None }
+    s.bodies.get_cloned(s.selected_body.to_u64())
+}
+
+fn draw_map(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let bodies = s.bodies.clone()
+    let selected = s.selected_body
+    let star_ink = t.warning
+    let planet_ink = t.info
+    let moon_ink = t.text_secondary
+    let pick_ink = t.interactive
+    let axis = t.border_strong
+    v.canvas("map", ui.Size { w: 420.0, h: 220.0 }, { mut c, _t =>
+        let stroke = ui.canvas.StrokeStyle { width: 1.0, ink: axis }
+        c.line(ui.canvas.Pt.new(16.0, 110.0), ui.canvas.Pt.new(404.0, 110.0), stroke)
+        c.line(ui.canvas.Pt.new(36.0, 16.0), ui.canvas.Pt.new(36.0, 204.0), stroke)
+        let n = bodies.len()
+        let i: u64 = 0
+        while i < n {
+            let body = bodies[i]
+            let x = 56.0 + (i.to_f32() * 28.0)
+            let y = if body.body_type == "Star" { 110.0 } else if body.parent_id is .Some(_) { 150.0 } else { 78.0 }
+            let r = if body.body_type == "Star" { 8.0 } else { 5.0 }
+            let ink = if i.to_i64() == selected { pick_ink } else if body.body_type == "Star" { star_ink } else if body.parent_id is .Some(_) { moon_ink } else { planet_ink }
+            let ring = ui.canvas.StrokeStyle { width: 2.0, ink: ink }
+            c.arc(ui.canvas.Pt.new(x, y), r, 0.0, 6.28318, ring)
+            i += 1
+        }
+    })
+    v.on_click(.SelectBody(if s.selected_body < 0 { 0 } else { s.selected_body }))
+}
+
+fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(carbon_panel(t))
+    v.col("explorer", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+        v.row("search-row", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            section(mut v, t, "search-label", "SYSTEM")
+            v.field("search", "System", s.search.clone(), ui.FieldSpec {}, { move text => .Search(text) })
+            carbon_btn(mut v, t, "setup", "Journal", false, .OpenSetup)
+        }
+        if s.search_hits.len() > 0 {
+            v.row("hits", ui.Box { gap: 4.0 }) { mut v =>
+                for i in 0..s.search_hits.len() {
+                    let hit = s.search_hits[i]
+                    carbon_btn(mut v, t, "hit-${i}", hit.name.clone(), false, .SelectSystem(hit.id))
+                }
+            }
+        }
+        v.row("summary", ui.Box { gap: 16.0, style: panel }) { mut v =>
+            ink(mut v, t, "sys", if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }, false)
+            ink(mut v, t, "region", s.region_name.clone(), true)
+            ink(mut v, t, "bodies", "Bodies ${s.body_count}", true)
+            ink(mut v, t, "value", "${s.system_value} CR", true)
+        }
+        v.row("split", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+            v.col("map-col", ui.Box { w: .Fixed { pt: 440.0 }, gap: 6.0, style: panel }) { mut v =>
+                section(mut v, t, "map-label", "SYSTEM MAP")
+                draw_map(s, mut v, t)
+                v.scroll("body-list", ui.Box { h: .Fill }) { mut v =>
+                    for i in 0..s.bodies.len() {
+                        let body = s.bodies[i]
+                        v.row_ix(i, ui.Box { gap: 8.0 }) { mut v =>
+                            v.on_click(.SelectBody(i.to_i64()))
+                            ink(mut v, t, "bn", body.name.clone(), i.to_i64() != s.selected_body)
+                        }
+                    }
+                }
+            }
+            v.scroll("details", ui.Box { h: .Fill, style: panel }) { mut v =>
+                section(mut v, t, "detail-label", "BODY")
+                if selected_body(s) is .Some(body) {
+                    ink(mut v, t, "bname", body.name.clone(), false)
+                    ink(mut v, t, "class", "Class ${body.sub_type ?? body.body_type.clone()}", true)
+                    ink(mut v, t, "mass", "Mass ${body.mass ?? 0.0}", true)
+                    ink(mut v, t, "grav", "Gravity ${body.gravity ?? 0.0} g", true)
+                    ink(mut v, t, "temp", "Temp ${body.temperature ?? 0.0} K", true)
+                    ink(mut v, t, "atmo", "Atmosphere ${body.atmosphere_type ?? ""}", true)
+                    ink(mut v, t, "volc", "Volcanism ${body.volcanism ?? ""}", true)
+                    ink(mut v, t, "dist", "Distance ${body.distance_ls ?? 0.0} Ls", true)
+                    ink(mut v, t, "scan", "Scan ${body.scan_type ?? ""}", true)
+                    ink(mut v, t, "mapped", if body.mapped_by_me == 1 || body.was_mapped == 1 { "Mapped" } else { "Unmapped" }, true)
+                    ink(mut v, t, "foot", if body.was_footfalled == 1 { "Footfall" } else { "No footfall" }, true)
+                    let sub = body.sub_type ?? body.body_type.clone()
+                    let fss = estimate_fss_value(sub.clone(), body.terraformable == 1, body.body_type.clone())
+                    let dss = estimate_dss_value(sub, body.terraformable == 1, body.body_type.clone())
+                    ink(mut v, t, "fss", "FSS ${fss} CR", true)
+                    ink(mut v, t, "dss", "DSS ${dss} CR", true)
+                    ink(mut v, t, "stored", "Scan value ${body.scan_value} CR", true)
+                } else {
+                    ink(mut v, t, "nobody", "Select a body", true)
+                }
+                section(mut v, t, "bio-label", "EXOBIOLOGY")
+                if s.biologicals.len() == 0 {
+                    ink(mut v, t, "nobio", "No scanned biologicals", true)
+                }
+                for i in 0..s.biologicals.len() {
+                    let bio = s.biologicals[i]
+                    ink(mut v, t, "bio-${i}", "${bio.genus} ${bio.species} ${bio.variant ?? ""}", false)
+                }
+                ink(mut v, t, "pred-range", "Candidates ${s.predict_min}–${s.predict_max} CR", true)
+                let shown = if s.predictions.len() > 12 { 12 } else { s.predictions.len() }
+                for i in 0..shown {
+                    ink(mut v, t, "pred-${i}", s.predictions[i].clone(), true)
+                }
+            }
+        }
+    }
+}
+
+fn draw_history(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(carbon_panel(t))
+    v.col("history", ui.Box { h: .Fill, gap: 8.0, style: panel }) { mut v =>
+        v.row("filters", ui.Box { gap: 8.0 }) { mut v =>
+            v.field("hq", "System", s.history_query.clone(), ui.FieldSpec {}, { move text => .HistoryQuery(text) })
+            v.field("hs", "Session", s.history_session.clone(), ui.FieldSpec {}, { move text => .HistorySession(text) })
+            carbon_btn(mut v, t, "csv", "CSV", false, .ExportHistory("csv"))
+            carbon_btn(mut v, t, "json", "JSON", false, .ExportHistory("json"))
+            ui.kit.tooltip(mut v, "export-tip", "Write route history to disk", kit_mode(s.theme))
+        }
+        let at = s.history_list.shown()
+        v.list("history-list", ui.Box { h: .Fill }, at) { mut v =>
+            let i = at.first
+            while i < at.end && i < s.history.len() {
+                let row = s.history[i]
+                v.row_ix(i, ui.Box { gap: 8.0, h: .Fixed { pt: 32.0 } }) { mut v =>
+                    ink(mut v, t, "ht", row.timestamp.clone(), true)
+                    ink(mut v, t, "hn", row.name.clone(), false)
+                    ink(mut v, t, "hd", "${row.jump_distance ?? 0.0} Ly", true)
+                }
+                i += 1
+            }
+        }
+    }
+}
+
+fn draw_planner(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(carbon_panel(t))
+    v.row("planner", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
+        v.col("waypoints", ui.Box { h: .Fill, gap: 8.0, style: panel }) { mut v =>
+            section(mut v, t, "wp-label", "WAYPOINTS")
+            v.field("wp-name", "System", s.planner_name.clone(), ui.FieldSpec {}, { move text => .PlannerName(text) })
+            v.field("wp-cat", "Category", s.planner_category.clone(), ui.FieldSpec {}, { move text => .PlannerCategory(text) })
+            v.row("wp-actions", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "add-wp", "Add", true, .AddWaypoint)
+                carbon_btn(mut v, t, "clear-wp", "Clear", false, .ClearWaypoints)
+            }
+            v.scroll("wp-list", ui.Box { h: .Fill }) { mut v =>
+                for i in 0..s.waypoints.len() {
+                    let wp = s.waypoints[i]
+                    v.row_ix(i, ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                        ink(mut v, t, "wn", "${wp.name} · ${wp.category}", false)
+                        carbon_btn(mut v, t, "up-${i}", "Up", false, .MoveWaypoint(-(i.to_i64()) - 1))
+                        carbon_btn(mut v, t, "dn-${i}", "Down", false, .MoveWaypoint(i.to_i64() + 1))
+                        carbon_btn(mut v, t, "rm-${i}", "Remove", false, .RemoveWaypoint(i))
+                    }
+                }
+            }
+        }
+        v.col("pois", ui.Box { h: .Fill, gap: 8.0, style: panel }) { mut v =>
+            section(mut v, t, "poi-label", "EDASTRO POI")
+            v.scroll("poi-list", ui.Box { h: .Fill }) { mut v =>
+                for i in 0..s.pois.len() {
+                    let poi = s.pois[i]
+                    v.row_ix(i, ui.Box { gap: 6.0 }) { mut v =>
+                        ink(mut v, t, "pn", "${poi.name} · ${poi.galMapSearch}", false)
+                        carbon_btn(mut v, t, "poi-${i}", "Add", false, .AddPoi(i))
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn draw_bars(mut v: ui.View<Msg>, t: CarbonTheme, key: str, rows: Vec<NameCountRow>) {
+    let ink_bar = t.interactive
+    let axis = t.border_strong
+    let data = rows.clone()
+    v.canvas(key, ui.Size { w: 360.0, h: 140.0 }, { mut c, _t =>
+        let stroke = ui.canvas.StrokeStyle { width: 1.0, ink: axis }
+        c.line(ui.canvas.Pt.new(8.0, 128.0), ui.canvas.Pt.new(350.0, 128.0), stroke)
+        let mut_max: i64 = 1
+        for row in data {
+            if row.n > mut_max { mut_max = row.n }
+        }
+        let i: u64 = 0
+        while i < data.len() {
+            let row = data[i]
+            let h = 100.0 * (row.n.to_f32() / mut_max.to_f32())
+            let x = 16.0 + i.to_f32() * 42.0
+            let y = 128.0 - h
+            let bar = ui.canvas.StrokeStyle { width: 16.0, ink: ink_bar }
+            c.line(ui.canvas.Pt.new(x, 128.0), ui.canvas.Pt.new(x, y), bar)
+            i += 1
+        }
+    })
+}
+
+fn draw_stats(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    v.scroll("stats", ui.Box { h: .Fill }) { mut v =>
+        v.col("stats-col", ui.Box { gap: 8.0 }) { mut v =>
+            let panel = v.style(carbon_panel(t))
+            v.row("kpis", ui.Box { gap: 8.0 }) { mut v =>
+                v.col("k1", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "ks", "SYSTEMS")
+                    ink(mut v, t, "kv", "${s.stats.systems}", false)
+                }
+                v.col("k2", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "kj", "JUMPS")
+                    ink(mut v, t, "kjv", "${s.stats.jumps}", false)
+                }
+                v.col("k3", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "kd", "DISTANCE")
+                    ink(mut v, t, "kdv", "${s.stats.distance_ly} Ly", false)
+                }
+                v.col("k4", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "kb", "BODIES")
+                    ink(mut v, t, "kbv", "${s.stats.bodies}", false)
+                }
+                v.col("k5", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "kc", "CREDITS")
+                    ink(mut v, t, "kcv", "${s.stats.credits}", false)
+                }
+                v.col("k6", ui.Box { style: panel, gap: 4.0 }) { mut v =>
+                    section(mut v, t, "ko", "BIOLOGICALS")
+                    ink(mut v, t, "kov", "${s.stats.biologicals}", false)
+                }
+            }
+            let panel2 = v.style(carbon_panel(t))
+            v.col("ranks", ui.Box { style: panel2, gap: 4.0 }) { mut v =>
+                section(mut v, t, "rank-label", "RANKS")
+                for i in 0..s.ranks.len() {
+                    ink(mut v, t, "rank-${i}", s.ranks[i].clone(), false)
+                }
+            }
+            let panel3 = v.style(carbon_panel(t))
+            v.col("rare", ui.Box { style: panel3, gap: 4.0 }) { mut v =>
+                section(mut v, t, "rare-label", "RARE FINDS")
+                if s.rare.len() == 0 { ink(mut v, t, "norare", "None", true) }
+                for i in 0..s.rare.len() {
+                    ink(mut v, t, "rare-${i}", s.rare[i].clone(), false)
+                }
+            }
+            section(mut v, t, "bt-label", "BODY TYPES")
+            draw_bars(mut v, t, "body-bars", s.body_types.clone())
+            section(mut v, t, "gn-label", "GENERA")
+            draw_bars(mut v, t, "genus-bars", s.genera.clone())
+        }
+    }
+}
+
+fn draw_codex(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(carbon_panel(t))
+    v.col("codex", ui.Box { h: .Fill, gap: 8.0, style: panel }) { mut v =>
+        v.row("cats", ui.Box { gap: 4.0 }) { mut v =>
+            let cats = ["All", "Biology", "Geology", "Anomalies", "Thargoid", "Guardian"]
+            for i in 0..cats.len() {
+                let name = cats[i].clone()
+                carbon_btn(mut v, t, "cat-${i}", name.clone(), s.codex_filter == name, .CodexFilter(name))
+            }
+        }
+        let at = s.codex_list.shown()
+        v.list("codex-list", ui.Box { h: .Fill }, at) { mut v =>
+            let i = at.first
+            while i < at.end && i < s.codex.len() {
+                let row = s.codex[i]
+                if codex_matches(s.codex_filter.clone(), row.category.clone(), row.subcategory.clone()) {
+                    v.row_ix(i, ui.Box { gap: 8.0, h: .Fixed { pt: 32.0 } }) { mut v =>
+                        ink(mut v, t, "cn", row.name.clone(), false)
+                        ink(mut v, t, "cc", row.category.clone(), true)
+                        ink(mut v, t, "cs", row.system_name.clone(), true)
+                    }
+                }
+                i += 1
+            }
+        }
+    }
+}
+
+fn draw_settings(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(carbon_panel(t))
+    v.scroll("settings", ui.Box { h: .Fill }) { mut v =>
+        v.col("settings-col", ui.Box { gap: 8.0, style: panel }) { mut v =>
+            section(mut v, t, "path-label", "JOURNAL PATH")
+            v.field("journal", "Journal folder", s.journal_path.clone(), ui.FieldSpec {}, { move text => .JournalPath(text) })
+            v.row("detect", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "detect", "Detect", false, .DetectPath)
+                carbon_btn(mut v, t, "backfill", "Backfill", true, .Backfill)
+                carbon_btn(mut v, t, "wizard", "Setup", false, .OpenSetup)
+            }
+            for i in 0..s.candidates.len() {
+                carbon_btn(mut v, t, "cand-${i}", s.candidates[i].clone(), false, .UseCandidate(i))
+            }
+            section(mut v, t, "appear", "APPEARANCE")
+            v.row("theme-row", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "dark", "Dark", s.theme is .Dark, .SetTheme("dark"))
+                carbon_btn(mut v, t, "light", "Light", s.theme is .Light, .SetTheme("light"))
+            }
+            section(mut v, t, "edsm", "EDSM")
+            v.row("edsm-row", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "edsm-toggle", if s.edsm_enabled { "EDSM on" } else { "EDSM off" }, false, .ToggleEdsm)
+                carbon_btn(mut v, t, "spoiler", if s.edsm_spoiler_free { "Spoiler-free on" } else { "Spoiler-free off" }, false, .ToggleSpoiler)
+            }
+            section(mut v, t, "data", "DATA")
+            v.field("backup", "Backup path", s.backup_path.clone(), ui.FieldSpec {}, { move text => .BackupPath(text) })
+            v.field("import", "Import path", s.import_path.clone(), ui.FieldSpec {}, { move text => .ImportPath(text) })
+            v.row("data-actions", ui.Box { gap: 6.0 }) { mut v =>
+                carbon_btn(mut v, t, "do-backup", "Backup", false, .Backup)
+                carbon_btn(mut v, t, "do-import", "Import", false, .ImportDb)
+                carbon_btn(mut v, t, "do-clear", "Clear", false, .AskClear)
+            }
+            if s.confirm_clear {
+                ink(mut v, t, "confirm-text", "Clear exploration data?", false)
+                v.row("confirm", ui.Box { gap: 6.0 }) { mut v =>
+                    carbon_btn(mut v, t, "yes-clear", "Confirm clear", true, .ConfirmClear)
+                    carbon_btn(mut v, t, "no-clear", "Cancel", false, .CancelClear)
+                }
+            }
+            if !s.status.is_empty() { ink(mut v, t, "status-line", s.status.clone(), true) }
+        }
+    }
+}
+
+fn draw_setup(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
+    let panel = v.style(ui.Style {
+        bg: .Some(t.layer_01),
+        border_w: 1.0,
+        border: .Some(t.border_strong),
+        radius: 0.0,
+        pad: ui.Insets.all(16.0),
+        overlay: true,
+    })
+    v.col("setup", ui.Box { w: .Fixed { pt: 520.0 }, gap: 8.0, style: panel }) { mut v =>
+        section(mut v, t, "setup-title", "JOURNAL PATH")
+        v.field("setup-path", "Journal folder", s.journal_path.clone(), ui.FieldSpec {}, { move text => .JournalPath(text) })
+        carbon_btn(mut v, t, "setup-detect", "Detect", false, .DetectPath)
+        for i in 0..s.candidates.len() {
+            carbon_btn(mut v, t, "setup-cand-${i}", s.candidates[i].clone(), false, .UseCandidate(i))
+        }
+        v.row("setup-actions", ui.Box { gap: 6.0 }) { mut v =>
+            carbon_btn(mut v, t, "setup-backfill", "Backfill", true, .Backfill)
+            carbon_btn(mut v, t, "setup-close", "Continue", false, .CloseSetup)
+        }
+        if !s.status.is_empty() { ink(mut v, t, "setup-status", s.status.clone(), true) }
+    }
+}
+
+pub fn draw(s: UiState, mut v: ui.View<Msg>) {
+    let t = carbon_theme(s.theme)
+    let root = v.style(ui.Style { bg: .Some(t.background), pad: ui.Insets.all(0.0) })
+    v.col("root", ui.Box { h: .Fill, gap: 0.0, style: root }) { mut v =>
+        draw_header(s, mut v, t)
+        let body = v.style(ui.Style { bg: .Some(t.background), pad: ui.Insets.all(12.0) })
+        v.col("body", ui.Box { h: .Fill, gap: 8.0, style: body }) { mut v =>
+            match tab_from_index(s.tab) {
+                .Explorer => draw_explorer(s, mut v, t),
+                .RouteHistory => draw_history(s, mut v, t),
+                .RoutePlanner => draw_planner(s, mut v, t),
+                .Statistics => draw_stats(s, mut v, t),
+                .Codex => draw_codex(s, mut v, t),
+                .Settings => draw_settings(s, mut v, t),
+            }
+        }
+        if s.setup_open { draw_setup(s, mut v, t) }
+    }
+}

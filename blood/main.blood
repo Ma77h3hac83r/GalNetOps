@@ -4,9 +4,13 @@ pub fn greet() -> str {
     "GalNetOps Blood Phase 2 engine (Blood 0.0.25)\n"
 }
 
-pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
     // Production default keeps allow_private_ips false. This VM's DNS sinkhole needs the test opt-in.
-    provide { std.sys.Host, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
+    provide { std.sys.Host, ui.WindowHost, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
+        let args = std.os.args()
+        if args.len() > 0 && args[0] == "--ui" {
+            return launch_ui()
+        }
         std.sys.Stdio.write_out(greet())?
         let fetched = try fetch_edsm_sol_body()
         match fetched {

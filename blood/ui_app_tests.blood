@@ -1,22 +1,191 @@
 namespace galnetops
 
-test "headless ui shell draws GalNetOps tabs" {
-    let s = UiState {}
-    let w = ui.Scene.open<Msg>(128, 960.0, 640.0)
+fn scene_step(s: UiState) {
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
     let sh = ui.FakeShell {}
     let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
+
+fn seeded_state() -> UiState needs { std.sys.Fs, std.sys.Clock, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+    apply_schema()?
+    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)?
+    ingest_events(events)?
+    put_setting("journal_path", "fixtures")?
+    put_setting("theme", "dark")?
+    let s = UiState.blank("memory")
+    load_ui_state(mut s)?
+    s.setup_open = false
+    s.journal_path = "fixtures"
+    s
+}
+
+test "carbon themes expose the specified tokens" {
+    let dark = carbon_dark()
+    let light = carbon_light()
+    assert dark.background == carbon_rgb(0x161616)
+    assert dark.layer_01 == carbon_rgb(0x262626)
+    assert dark.interactive == carbon_rgb(0x0f62fe)
+    assert dark.error == carbon_rgb(0xfa4d56)
+    assert light.background == carbon_rgb(0xffffff)
+    assert light.layer_01 == carbon_rgb(0xf4f4f4)
+    assert light.text_primary == carbon_rgb(0x161616)
+    assert light.error == carbon_rgb(0xda1e28)
+    assert carbon_mode_from_setting("light") is .Light
+}
+
+test "headless shell draws setup wizard and six tabs" {
+    let s = UiState.blank("memory")
+    assert s.setup_open
+    scene_step(s)
     assert tab_labels().len() == 6
     assert tab_title(.Explorer) == "Explorer"
     assert tab_title(.Settings) == "Settings"
 }
 
-test "selecting Codex tab updates state" {
-    let s = UiState {}
-    let w = ui.Scene.open<Msg>(128, 960.0, 640.0)
-    let sh = ui.FakeShell {}
-    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
-    let cmds = ui.Cmds.new<Msg>()
-    on(mut s, .Pick(4), mut cmds)
-    assert s.tab == 4
-    assert tab_from_index(s.tab) is .Codex
+test "theme toggle and tab selection update state" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let s = UiState.blank("memory")
+        s.setup_open = false
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .ToggleTheme, mut cmds)
+        assert s.theme is .Light
+        assert (get_setting("theme")? ?? "") == "light"
+        on(mut s, .Pick(4), mut cmds)
+        assert tab_from_index(s.tab) is .Codex
+        scene_step(s)
+        on(mut s, .SetTheme("dark"), mut cmds)
+        assert s.theme is .Dark
+        scene_step(s)
+    }
+}
+
+test "explorer selects a body and shows exobiology predictions" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let s = seeded_state()?
+        assert s.system_name == "Sol"
+        assert s.bodies.len() > 0
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .SelectBody(0), mut cmds)
+        assert s.selected_body == 0
+        scene_step(s)
+        // Earth is nitrogen / earthlike, so predictions may be empty; a rocky CO2 body is the live estimator case.
+        let catalog = load_exobiology_species("data/exobiology_species.json")?
+        let predicted = estimate_possible_genera(catalog, EstimatorParams {
+            atmosphere: "CarbonDioxide",
+            temp_k: 180.0,
+            gravity_g: 0.2,
+            planet_type: "rocky_body",
+            volcanism: "",
+            distance_ls: 800.0,
+            star_class: "K",
+            system_has: empty_system_has(),
+            materials: [],
+        })
+        assert estimated_species_names(predicted).contains("Bacterium Aurasus")
+    }
+}
+
+test "route history filter and export" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let s = seeded_state()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .Pick(1), mut cmds)
+        on(mut s, .HistoryQuery("Sol"), mut cmds)
+        assert s.history.len() >= 1
+        on(mut s, .ExportHistory("csv"), mut cmds)
+        assert std.sys.Fs.exists("route-history.csv")?
+        let csv = std.sys.Fs.read_text("route-history.csv")?
+        assert csv.contains("Sol")
+        on(mut s, .ExportHistory("json"), mut cmds)
+        let json = std.sys.Fs.read_text("route-history.json")?
+        assert json.contains("Sol")
+        scene_step(s)
+    }
+}
+
+test "route planner waypoint crud" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let s = UiState.blank("memory")
+        apply_schema()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .PlannerName("Sol"), mut cmds)
+        on(mut s, .PlannerCategory("Home"), mut cmds)
+        on(mut s, .AddWaypoint, mut cmds)
+        on(mut s, .PlannerName("Achenar"), mut cmds)
+        on(mut s, .AddWaypoint, mut cmds)
+        assert s.waypoints.len() == 2
+        on(mut s, .MoveWaypoint(1), mut cmds)
+        assert s.waypoints[0].name == "Achenar"
+        on(mut s, .RemoveWaypoint(0), mut cmds)
+        assert s.waypoints.len() == 1
+        on(mut s, .ClearWaypoints, mut cmds)
+        assert s.waypoints.len() == 0
+        s.tab = 2
+        scene_step(s)
+    }
+}
+
+test "statistics aggregates journal data" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let s = seeded_state()?
+        assert s.stats.systems >= 1
+        assert s.stats.jumps >= 1
+        assert s.stats.bodies >= 1
+        assert s.stats.biologicals >= 1
+        s.tab = 3
+        scene_step(s)
+    }
+}
+
+test "codex category filter" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        let s = seeded_state()?
+        assert s.codex.len() >= 1
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .CodexFilter("Biology"), mut cmds)
+        assert s.codex_filter == "Biology"
+        assert codex_matches("Biology", "Biological and Geological", "Organic structures")
+        assert !codex_matches("Thargoid", "Biological and Geological", "Organic structures")
+        s.tab = 4
+        scene_step(s)
+    }
+}
+
+test "settings persist theme journal path and edsm flags" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let s = UiState.blank("memory")
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .JournalPath("/tmp/journals"), mut cmds)
+        on(mut s, .SetTheme("light"), mut cmds)
+        on(mut s, .ToggleEdsm, mut cmds)
+        on(mut s, .ToggleSpoiler, mut cmds)
+        assert (get_setting("journal_path")? ?? "") == "/tmp/journals"
+        assert (get_setting("theme")? ?? "") == "light"
+        assert (get_setting("edsm_enabled")? ?? "") == "0"
+        assert (get_setting("edsm_spoiler_free")? ?? "") == "1"
+        on(mut s, .AskClear, mut cmds)
+        assert s.confirm_clear
+        on(mut s, .CancelClear, mut cmds)
+        assert !s.confirm_clear
+        s.tab = 5
+        s.setup_open = false
+        scene_step(s)
+    }
+}
+
+test "setup wizard detect and close" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let s = UiState.blank("memory")
+        assert s.setup_open
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .DetectPath, mut cmds)
+        assert s.candidates.len() > 0
+        on(mut s, .JournalPath("fixtures"), mut cmds)
+        on(mut s, .CloseSetup, mut cmds)
+        assert !s.setup_open
+        scene_step(s)
+    }
 }

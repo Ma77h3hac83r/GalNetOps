@@ -64,3 +64,169 @@ pub fn validate_import(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fa
         tables == 3
     }
 }
+
+@derive(sql.Row, Eq, Show)
+pub struct BodyDetailRow {
+    pub id: i64,
+    pub body_id: i64,
+    pub name: str,
+    pub body_type: str,
+    pub sub_type: Option<str>,
+    pub distance_ls: Option<f64>,
+    pub mass: Option<f64>,
+    pub gravity: Option<f64>,
+    pub temperature: Option<f64>,
+    pub atmosphere_type: Option<str>,
+    pub volcanism: Option<str>,
+    pub landable: i64,
+    pub terraformable: i64,
+    pub was_discovered: i64,
+    pub was_mapped: i64,
+    pub mapped_by_me: i64,
+    pub was_footfalled: i64,
+    pub scan_type: Option<str>,
+    pub scan_value: i64,
+    pub bio_signals: i64,
+    pub geo_signals: i64,
+    pub parent_id: Option<i64>,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct BioRow {
+    pub genus: str,
+    pub species: str,
+    pub variant: Option<str>,
+    pub scan_progress: i64,
+    pub value: i64,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct RouteExportRow {
+    pub timestamp: str,
+    pub name: str,
+    pub jump_distance: Option<f64>,
+    pub fuel_used: Option<f64>,
+    pub session_id: Option<str>,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct CodexDetailRow {
+    pub entry_id: i64,
+    pub name: str,
+    pub category: str,
+    pub subcategory: str,
+    pub r#region: str,
+    pub system_name: str,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct NameCountRow {
+    pub name: str,
+    pub n: i64,
+}
+
+@derive(Eq, Show)
+pub struct UiStats {
+    pub systems: i64,
+    pub jumps: i64,
+    pub distance_ly: f64,
+    pub bodies: i64,
+    pub mapped: i64,
+    pub credits: i64,
+    pub biologicals: i64,
+}
+
+pub fn system_by_name(name: str) -> Option<SystemRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE name = $name LIMIT 1".query_opt<SystemRow>()?
+}
+
+pub fn body_details(system_id: i64) -> Vec<BodyDetailRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE system_id = $system_id ORDER BY body_id".query_as<BodyDetailRow>()?
+}
+
+pub fn body_biologicals(body_row_id: i64) -> Vec<BioRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT genus, species, variant, scan_progress, value FROM biologicals WHERE body_id = $body_row_id ORDER BY genus, species".query_as<BioRow>()?
+}
+
+pub fn route_history_filtered(query: str, session: str, limit: i64) -> Vec<RouteExportRow> needs { sql.Db } fails { sql.Error } {
+    let like = "%${query}%"
+    if session.trim().is_empty() {
+        sql"SELECT route_history.timestamp as timestamp, systems.name as name, route_history.jump_distance as jump_distance, route_history.fuel_used as fuel_used, route_history.session_id as session_id FROM route_history JOIN systems ON systems.id = route_history.system_id WHERE systems.name LIKE $like ORDER BY route_history.timestamp DESC LIMIT $limit".query_as<RouteExportRow>()?
+    } else {
+        let sess = session.clone()
+        sql"SELECT route_history.timestamp as timestamp, systems.name as name, route_history.jump_distance as jump_distance, route_history.fuel_used as fuel_used, route_history.session_id as session_id FROM route_history JOIN systems ON systems.id = route_history.system_id WHERE systems.name LIKE $like AND route_history.session_id = $sess ORDER BY route_history.timestamp DESC LIMIT $limit".query_as<RouteExportRow>()?
+    }
+}
+
+pub fn codex_filtered(category: str) -> Vec<CodexDetailRow> needs { sql.Db } fails { sql.Error } {
+    if category == "All" || category.trim().is_empty() {
+        sql"SELECT entry_id, name, category, subcategory, region, system_name FROM codex_entries ORDER BY timestamp DESC".query_as<CodexDetailRow>()?
+    } else {
+        let like = "%${category}%"
+        sql"SELECT entry_id, name, category, subcategory, region, system_name FROM codex_entries WHERE category LIKE $like OR subcategory LIKE $like ORDER BY timestamp DESC".query_as<CodexDetailRow>()?
+    }
+}
+
+pub fn ui_statistics() -> UiStats needs { sql.Db } fails { sql.Error } {
+    let systems = sql"SELECT COUNT(*) FROM systems".scalar<i64>()?
+    let jumps = sql"SELECT COUNT(*) FROM route_history".scalar<i64>()?
+    let distance = sql"SELECT COALESCE(SUM(jump_distance), 0) FROM route_history".scalar<f64>()?
+    let bodies = sql"SELECT COUNT(*) FROM bodies".scalar<i64>()?
+    let mapped = sql"SELECT COUNT(*) FROM bodies WHERE mapped_by_me = 1 OR was_mapped = 1".scalar<i64>()?
+    let credits = sql"SELECT COALESCE(SUM(scan_value), 0) FROM bodies".scalar<i64>()?
+    let biologicals = sql"SELECT COUNT(*) FROM biologicals".scalar<i64>()?
+    UiStats {
+        systems: systems,
+        jumps: jumps,
+        distance_ly: distance,
+        bodies: bodies,
+        mapped: mapped,
+        credits: credits,
+        biologicals: biologicals,
+    }
+}
+
+pub fn body_type_counts() -> Vec<NameCountRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT COALESCE(sub_type, body_type) as name, COUNT(*) as n FROM bodies GROUP BY COALESCE(sub_type, body_type) ORDER BY n DESC LIMIT 8".query_as<NameCountRow>()?
+}
+
+pub fn genus_counts() -> Vec<NameCountRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT genus as name, COUNT(*) as n FROM biologicals GROUP BY genus ORDER BY n DESC LIMIT 8".query_as<NameCountRow>()?
+}
+
+pub fn rare_bodies() -> Vec<BodyDetailRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE terraformable = 1 OR bio_signals > 0 OR scan_value >= 100000 ORDER BY scan_value DESC LIMIT 12".query_as<BodyDetailRow>()?
+}
+
+pub fn clear_database() needs { sql.Db } fails { sql.Error } {
+    sql.exec_script("""
+DELETE FROM biologicals;
+DELETE FROM bodies;
+DELETE FROM route_history;
+DELETE FROM systems;
+DELETE FROM codex_entries;
+DELETE FROM edsm_cache;
+DELETE FROM settings WHERE key NOT IN ('theme', 'journal_path', 'edsm_enabled', 'edsm_spoiler_free');
+""")?
+}
+
+pub fn system_planet_types(system_id: i64) -> Vec<str> needs { sql.Db } fails { sql.Error } {
+    let rows = body_details(system_id)?
+    let out: Vec<str> = []
+    for row in rows {
+        let sub = (row.sub_type ?? row.body_type.clone()).clone()
+        if !out.contains(sub.clone()) { out.push(sub) }
+    }
+    out
+}
+
+pub fn system_star_class(system_id: i64) -> str needs { sql.Db } fails { sql.Error } {
+    let rows = body_details(system_id)?
+    for row in rows {
+        if row.body_type == "Star" {
+            return parse_star_class(row.sub_type ?? "")
+        }
+    }
+    ""
+}
+

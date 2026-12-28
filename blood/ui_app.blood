@@ -1,75 +1,281 @@
 namespace galnetops
 
-@derive(Copy, Eq, Show)
-pub enum Tab { Explorer, RouteHistory, RoutePlanner, Statistics, Codex, Settings }
-
-@derive(Copy, Eq)
-pub enum Msg { Pick(u64) }
-
-@derive(Copy)
-pub struct UiState { tab: u64 = 0 }
-
-pub fn tab_labels() -> [str; 6] {
-    ["Explorer", "Route History", "Route Planner", "Statistics", "Codex", "Settings"]
+fn open_and_refresh(mut s: UiState) -> bool needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    apply_schema()?
+    load_ui_state(mut s)?
+    true
 }
 
-pub fn tab_from_index(i: u64) -> Tab {
-    match i {
-        0 => .Explorer,
-        1 => .RouteHistory,
-        2 => .RoutePlanner,
-        3 => .Statistics,
-        4 => .Codex,
-        _ => .Settings,
+fn save_setting(s: UiState, key: str, value: str) needs { sql.Db } {
+    let _ = s
+    let saved: Option<()> = try put_setting(key, value)
+    let _ = saved
+}
+
+fn detect_candidates(mut s: UiState) needs { std.sys.Fs, std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    s.candidates = journal_candidates("linux", home)
+    let found = try detect_journal_path("linux", home, .None)
+    if found is .Ok(.Some(path)) {
+        s.journal_path = path
+        s.status = "Detected journal folder"
     }
 }
 
-pub fn tab_title(tab: Tab) -> str {
-    match tab {
-        .Explorer => "Explorer",
-        .RouteHistory => "Route History",
-        .RoutePlanner => "Route Planner",
-        .Statistics => "Statistics",
-        .Codex => "Codex",
-        .Settings => "Settings",
+fn run_backfill(mut s: UiState) needs { sql.Db, std.sys.Fs } {
+    if s.journal_path.trim().is_empty() {
+        s.status = "Journal path required"
+        return
+    }
+    let done: Option<()> = try backfill_now(s.journal_path.clone())
+    if done is .Some(_) {
+        s.status = "Backfill complete"
+        let _ = with_db_refresh(mut s)
+    } else {
+        s.status = "Backfill failed"
     }
 }
 
-pub fn draw(s: UiState, mut v: ui.View<Msg>) {
-    let t = ui.Theme.dark()
-    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(16.0) })
-    v.col("root", ui.Box { h: .Fill, gap: 12.0, style: root }) { mut v =>
-        v.text("title", "GalNetOps", ui.StyleId.none())
-        ui.kit.tabs(mut v, "nav", tab_labels(), s.tab, .Underline, .Dark, { i => .Pick(i) })
-        v.col("body", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
-            v.label(tab_title(tab_from_index(s.tab)))
-            match tab_from_index(s.tab) {
-                .Explorer => v.label("System map placeholder — canvas/custom drawing lands in Phase 3"),
-                .RouteHistory => {
-                    v.scroll("history", ui.Box { h: .Fill }) { mut v =>
-                        for i in 0..40u64 {
-                            v.row_ix(i, ui.Box { gap: 8.0 }) { mut v =>
-                                v.label("Jump ${i}")
-                            }
-                        }
-                    }
-                },
-                .RoutePlanner => v.label("Route planner list"),
-                .Statistics => v.label("Statistics charts placeholder — pkg/ui has canvas strokes, not a chart kit"),
-                .Codex => v.label("Codex entries"),
-                .Settings => v.label("Journal path and EDSM settings"),
-            }
-        }
+fn backfill_now(folder: str) needs { sql.Db, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+    apply_schema()?
+    let _ = backfill_folder(folder)?
+}
+
+fn with_db_refresh(mut s: UiState) -> bool needs { sql.Db, std.sys.Fs } {
+    let opened: Option<bool> = try open_and_refresh(mut s)
+    opened ?? false
+}
+
+fn poll_journal(mut s: UiState) needs { sql.Db, std.sys.Fs } {
+    if s.journal_path.trim().is_empty() { return }
+    let files = try list_journal_files(s.journal_path.clone())
+    if files is .Err(_) { return }
+    let .Ok(paths) = files else { return }
+    if paths.len() == 0 { return }
+    let latest = paths[paths.len() - 1].clone()
+    let ingested: Option<i64> = try ingest_tail(latest)
+    if (ingested ?? 0) > 0 {
+        let _ = with_db_refresh(mut s)
     }
 }
 
-pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+fn ingest_tail(path: str) -> i64 needs { sql.Db, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+    let text = std.sys.Fs.read_text(path)?
+    let events = parse_journal(text)?
+    apply_schema()?
+    ingest_events(events.clone())?
+    events.len().to_i64()
+}
+
+fn load_pois(mut s: UiState) needs { std.sys.Fs } {
+    let text: Option<str> = try std.sys.Fs.read_text("fixtures/gec_combined_sample.json")
+    if text is .Some(body) {
+        let parsed: Option<Vec<GecPoi>> = try parse_gec_pois(body)
+        if parsed is .Some(pois) { s.pois = pois }
+    }
+}
+
+pub fn boot_state(db_path: str) -> UiState needs { sql.Db, std.sys.Fs, std.sys.Env } {
+    let s = UiState.blank(db_path)
+    let ready: Option<()> = try apply_schema()
+    if ready is .None { s.status = "Database unavailable" }
+    detect_candidates(mut s)
+    load_pois(mut s)
+    if !s.journal_path.trim().is_empty() { run_backfill(mut s) }
+    let _ = with_db_refresh(mut s)
+    s.setup_open = s.journal_path.trim().is_empty()
+    s
+}
+
+fn persist_waypoints(s: UiState) needs { sql.Db } {
+    save_setting(s, "route_waypoints", encode_waypoints(s.waypoints.clone()))
+}
+
+pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db, std.sys.Fs, std.sys.Clock, std.sys.Env, sql.sqlite.Sqlite } {
+    let tick = msg is .Tick
     match msg {
         .Pick(i) => s.tab = i,
+        .ToggleTheme => {
+            s.theme = if s.theme is .Dark { .Light } else { .Dark }
+            save_setting(s, "theme", carbon_mode_name(s.theme))
+        },
+        .SetTheme(mode) => {
+            s.theme = carbon_mode_from_setting(mode)
+            save_setting(s, "theme", carbon_mode_name(s.theme))
+        },
+        .Search(text) => {
+            s.search = text
+            let _ = with_db_refresh(mut s)
+        },
+        .SelectSystem(id) => {
+            s.system_id = id
+            s.selected_body = -1
+            let _ = with_db_refresh(mut s)
+        },
+        .SelectBody(ix) => {
+            s.selected_body = ix
+            let loaded = try reload_selected(mut s)
+            if loaded is .Err(_) { s.status = "Body load failed" }
+            refresh_predictions(mut s)
+        },
+        .HistoryQuery(text) => {
+            s.history_query = text
+            let _ = with_db_refresh(mut s)
+        },
+        .HistorySession(text) => {
+            s.history_session = text
+            let _ = with_db_refresh(mut s)
+        },
+        .ExportHistory(kind) => {
+            let path = if kind == "json" { "route-history.json" } else { "route-history.csv" }
+            let body = if kind == "json" { history_json(s.history.clone()) } else { history_csv(s.history.clone()) }
+            let wrote: Option<()> = try std.sys.write_text(path, body)
+            s.status = if wrote is .Some(_) { "Exported ${path}" } else { "Export failed" }
+        },
+        .PlannerName(text) => s.planner_name = text,
+        .PlannerCategory(text) => s.planner_category = text,
+        .AddWaypoint => {
+            if !s.planner_name.trim().is_empty() {
+                s.waypoints.push(Waypoint { name: s.planner_name.clone(), category: s.planner_category.clone() })
+                s.planner_name = ""
+                persist_waypoints(s)
+            }
+        },
+        .MoveWaypoint(code) => move_waypoint(mut s, code),
+        .RemoveWaypoint(ix) => {
+            if ix < s.waypoints.len() {
+                let next: Vec<Waypoint> = []
+                let i: u64 = 0
+                while i < s.waypoints.len() {
+                    if i != ix { next.push(s.waypoints[i].clone()) }
+                    i += 1
+                }
+                s.waypoints = next
+                persist_waypoints(s)
+            }
+        },
+        .ClearWaypoints => {
+            s.waypoints = []
+            persist_waypoints(s)
+        },
+        .AddPoi(ix) => {
+            if ix < s.pois.len() {
+                let poi = s.pois[ix].clone()
+                s.waypoints.push(Waypoint { name: poi.galMapSearch.clone(), category: poi.r#type ?? "POI" })
+                persist_waypoints(s)
+            }
+        },
+        .CodexFilter(name) => {
+            s.codex_filter = name
+            let _ = with_db_refresh(mut s)
+        },
+        .JournalPath(text) => {
+            s.journal_path = text
+            save_setting(s, "journal_path", s.journal_path.clone())
+        },
+        .UseCandidate(ix) => {
+            if ix < s.candidates.len() {
+                s.journal_path = s.candidates[ix].clone()
+                save_setting(s, "journal_path", s.journal_path.clone())
+            }
+        },
+        .DetectPath => detect_candidates(mut s),
+        .Backfill => {
+            save_setting(s, "journal_path", s.journal_path.clone())
+            run_backfill(mut s)
+            s.setup_open = false
+        },
+        .ToggleEdsm => {
+            s.edsm_enabled = !s.edsm_enabled
+            save_setting(s, "edsm_enabled", if s.edsm_enabled { "1" } else { "0" })
+        },
+        .ToggleSpoiler => {
+            s.edsm_spoiler_free = !s.edsm_spoiler_free
+            save_setting(s, "edsm_spoiler_free", if s.edsm_spoiler_free { "1" } else { "0" })
+        },
+        .BackupPath(text) => s.backup_path = text,
+        .ImportPath(text) => s.import_path = text,
+        .Backup => {
+            let done: Option<()> = try backup_database(s.db_path.clone(), s.backup_path.clone())
+            s.status = if done is .Some(_) { "Backup written" } else { "Backup failed" }
+        },
+        .ImportDb => {
+            let ok: Option<bool> = try validate_import(s.import_path.clone())
+            if ok ?? false {
+                let copied: Option<u64> = try std.sys.Fs.copy_file(s.import_path.clone(), "galnetops-import.db")
+                s.status = if copied is .Some(_) { "Import copied to galnetops-import.db; restart to open it" } else { "Import copy failed" }
+            } else {
+                s.status = "Import rejected"
+            }
+        },
+        .AskClear => s.confirm_clear = true,
+        .CancelClear => s.confirm_clear = false,
+        .ConfirmClear => {
+            let cleared: Option<()> = try clear_database()
+            s.confirm_clear = false
+            s.status = if cleared is .Some(_) { "Database cleared" } else { "Clear failed" }
+            let _ = with_db_refresh(mut s)
+        },
+        .OpenSetup => s.setup_open = true,
+        .CloseSetup => {
+            save_setting(s, "journal_path", s.journal_path.clone())
+            s.setup_open = false
+        },
+        .Tick => poll_journal(mut s),
+    }
+    if !s.watch_armed {
+        s.watch_armed = true
+        cmds.after(std.time.millis(2000), .Tick)
+    } else if tick {
+        cmds.after(std.time.millis(2000), .Tick)
+    }
+}
+
+fn move_waypoint(mut s: UiState, code: i64) needs { sql.Db } {
+    let up = code < 0
+    let ix = if up { (-code) - 1 } else { code - 1 }
+    if ix < 0 || ix.to_u64() >= s.waypoints.len() { return }
+    let swap = if up { ix - 1 } else { ix + 1 }
+    if swap < 0 || swap.to_u64() >= s.waypoints.len() { return }
+    let a = s.waypoints[ix.to_u64()].clone()
+    let b = s.waypoints[swap.to_u64()].clone()
+    s.waypoints[ix.to_u64()] = b
+    s.waypoints[swap.to_u64()] = a
+    persist_waypoints(s)
+}
+
+fn reload_selected(mut s: UiState) needs { sql.Db } fails { sql.Error } {
+    reload_biologicals(mut s)?
+}
+
+/// Blood 0.0.25 grants `ui_main` only `ui.WindowHost`. The wired desktop session is
+/// `launch_ui`, started from `galnetops.main --ui` where `std.sys.Host` is available.
+pub fn ui_main() -> u8 needs { ui.WindowHost } {
+    let state = UiState.blank("galnetops.db")
+    state.status = "Start the wired app with galnetops.main --ui"
+    ui.app.run("GalNetOps", 1180.0, 760.0, move state, draw, on_window)
+}
+
+fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Pick(i) => s.tab = i,
+        .ToggleTheme => s.theme = if s.theme is .Dark { .Light } else { .Dark },
+        .SetTheme(mode) => s.theme = carbon_mode_from_setting(mode),
+        .OpenSetup => s.setup_open = true,
+        .CloseSetup => s.setup_open = false,
+        _ => (),
     }
     let _ = cmds
 }
 
-pub fn ui_main() -> u8 needs { ui.WindowHost } {
-    ui.app.run("GalNetOps", 960.0, 640.0, UiState {}, draw, on)
+pub fn launch_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env } {
+    let opened: Option<u8> = try run_ui()
+    opened ?? 2
+}
+
+fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env } fails { sql.Error } {
+    provide { sql.sqlite.Open("galnetops.db", .{}) } {
+        let state = boot_state("galnetops.db")
+        ui.app.run("GalNetOps", 1180.0, 760.0, move state, draw, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+    }
 }
