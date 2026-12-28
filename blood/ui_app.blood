@@ -18,9 +18,20 @@ fn save_setting(s: UiState, key: str, value: str) needs { sql.Db } {
 }
 
 fn detect_candidates(mut s: UiState) needs { std.sys.Fs, std.sys.Env } {
-    let home = std.sys.Env.var("HOME") ?? ""
-    s.candidates = journal_candidates("linux", home)
-    let found = try detect_journal_path("linux", home, .None)
+    let home = std.sys.Env.var("HOME") ?? (std.sys.Env.var("USERPROFILE") ?? "")
+    let os_name = host_os_name()
+    s.candidates = all_journal_candidates(home)
+    let found = try detect_journal_path(os_name, home, .None)
+    if found is .Ok(.None) {
+        for cand in s.candidates {
+            let has = try folder_has_journals(cand)
+            if has is .Ok(true) {
+                s.journal_path = cand.clone()
+                s.status = "Detected journal folder"
+                return
+            }
+        }
+    }
     if found is .Ok(.Some(path)) {
         s.journal_path = path
         s.status = "Detected journal folder"
@@ -32,18 +43,21 @@ fn run_backfill(mut s: UiState) needs { sql.Db, std.sys.Fs } {
         s.status = "Journal path required"
         return
     }
-    let done: Option<()> = try backfill_now(s.journal_path.clone())
-    if done is .Some(_) {
-        s.status = "Backfill complete"
+    let done: Option<BackfillSummary> = try backfill_now(s.journal_path.clone())
+    if done is .Some(summary) {
+        s.backfill_files = summary.files
+        s.backfill_events = summary.events
+        s.backfill_skipped = summary.skipped
+        s.status = "Backfill ${summary.files} files · ${summary.events} events · ${summary.skipped} skipped"
         let _ = with_db_refresh(mut s)
     } else {
         s.status = "Backfill failed"
     }
 }
 
-fn backfill_now(folder: str) needs { sql.Db, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+fn backfill_now(folder: str) -> BackfillSummary needs { sql.Db, std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
     apply_schema()?
-    let _ = backfill_folder(folder)?
+    backfill_with_summary(folder)?
 }
 
 fn with_db_refresh(mut s: UiState) -> bool needs { sql.Db, std.sys.Fs } {
@@ -117,9 +131,10 @@ fn sync_nav_route(mut s: UiState) needs { std.sys.Fs, sql.Db } {
     }
 }
 
-fn refresh_edsm_state(mut s: UiState, force: bool) needs { sql.Db, http.Client, std.sys.Clock } {
+fn refresh_edsm_state(mut s: UiState, force: bool) needs { sql.Db, http.Client, std.sys.Clock, std.sys.Fs } {
     if s.system_name.trim().is_empty() {
         s.edsm_status = if s.edsm_enabled { "idle" } else { "disabled" }
+        s.spoiler_notice = false
         return
     }
     let visited = s.system_id != 0
@@ -178,6 +193,17 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             s.search = text
             let _ = with_db_refresh(mut s)
         },
+        .OpenEdsmSystem => {
+            if !s.search.trim().is_empty() {
+                s.system_id = 0
+                s.system_name = s.search.trim()
+                s.follow_active = false
+                s.selected_body = -1
+                s.selected_body_id = 0
+                s.bodies = []
+                refresh_edsm_state(mut s, false)
+            }
+        },
         .SelectSystem(id) => {
             s.system_id = id
             s.follow_active = id == s.active_system_id
@@ -213,6 +239,7 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             let path = if kind == "json" { "route-history.json" } else { "route-history.csv" }
             let body = if kind == "json" { history_json(s.history.clone()) } else { history_csv(s.history.clone()) }
             let wrote: Option<()> = try std.sys.write_text(path, body)
+            s.export_path = if wrote is .Some(_) { path.clone() } else { "" }
             s.status = if wrote is .Some(_) { "Exported ${path}" } else { "Export failed" }
         },
         .PlannerName(text) => s.planner_name = text,
@@ -256,6 +283,17 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             s.codex_filter = name
             let _ = with_db_refresh(mut s)
         },
+        .CodexQuery(text) => {
+            s.codex_query = text
+            let _ = with_db_refresh(mut s)
+        },
+        .ExportCodex(kind) => {
+            let path = if kind == "json" { "codex.json" } else { "codex.csv" }
+            let body = if kind == "json" { codex_json(s.codex.clone()) } else { codex_csv(s.codex.clone()) }
+            let wrote: Option<()> = try std.sys.write_text(path, body)
+            s.export_path = if wrote is .Some(_) { path.clone() } else { "" }
+            s.status = if wrote is .Some(_) { "Exported ${path}" } else { "Export failed" }
+        },
         .JournalPath(text) => {
             s.journal_path = text
             save_setting(s, "journal_path", s.journal_path.clone())
@@ -293,13 +331,14 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
         .ImportPath(text) => s.import_path = text,
         .Backup => {
             let done: Option<()> = try backup_database(s.db_path.clone(), s.backup_path.clone())
-            s.status = if done is .Some(_) { "Backup written" } else { "Backup failed" }
+            s.export_path = if done is .Some(_) { s.backup_path.clone() } else { "" }
+            s.status = if done is .Some(_) { "Backup written ${s.backup_path}" } else { "Backup failed" }
         },
         .ImportDb => {
             let ok: Option<bool> = try validate_import(s.import_path.clone())
             if ok ?? false {
                 let copied: Option<u64> = try std.sys.Fs.copy_file(s.import_path.clone(), "galnetops-import.db")
-                s.status = if copied is .Some(_) { "Import copied to galnetops-import.db; restart to open it" } else { "Import copy failed" }
+                s.status = if copied is .Some(_) { "Import wrote galnetops-import.db; restart to open it" } else { "Import copy failed" }
             } else {
                 s.status = "Import rejected"
             }
@@ -311,6 +350,10 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             s.confirm_clear = false
             s.status = if cleared is .Some(_) { "Database cleared" } else { "Clear failed" }
             let _ = with_db_refresh(mut s)
+            s.system_name = ""
+            s.bodies = []
+            s.history = []
+            s.codex = []
         },
         .OpenSetup => s.setup_open = true,
         .CloseSetup => {
@@ -367,6 +410,9 @@ fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .RefreshEdsm => (),
         .RefreshEdastro => (),
         .JumpRange(_) => (),
+        .CodexQuery(_) => (),
+        .ExportCodex(_) => (),
+        .OpenEdsmSystem => (),
         _ => (),
     }
     let _ = cmds

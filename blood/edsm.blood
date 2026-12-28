@@ -44,9 +44,36 @@ pub fn parse_edsm_system(body: str) -> EdsmSystem fails { std.json.Bad } {
 }
 
 @derive(std.Json, Eq, Show)
+pub struct EdsmDiscovery {
+    pub commander: Option<str>,
+    pub date: Option<str>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct EdsmBody {
+    pub id: Option<i64>,
+    pub bodyId: Option<i64>,
+    pub name: str,
+    pub r#type: Option<str>,
+    pub subType: Option<str>,
+    pub distanceToArrival: Option<f64>,
+    pub gravity: Option<f64>,
+    pub surfaceTemperature: Option<f64>,
+    pub isLandable: Option<bool>,
+    pub terraformingState: Option<str>,
+    pub atmosphereType: Option<str>,
+    pub volcanismType: Option<str>,
+    pub spectralClass: Option<str>,
+    pub discovery: Option<EdsmDiscovery>,
+    pub earthMasses: Option<f64>,
+    pub solarMasses: Option<f64>,
+}
+
+@derive(std.Json, Eq, Show)
 pub struct EdsmBodies {
     pub name: Option<str>,
     pub bodyCount: Option<i64>,
+    pub bodies: Option<Vec<EdsmBody>>,
 }
 
 @derive(std.Json, Eq, Show)
@@ -65,6 +92,8 @@ pub struct EdsmLookup {
     pub estimated_mapped: i64,
     pub allegiance: str,
     pub security: str,
+    pub bodies: Vec<EdsmBody>,
+    pub spoiler_hidden: bool,
 }
 
 pub fn empty_edsm_lookup(move status: str) -> EdsmLookup {
@@ -76,11 +105,65 @@ pub fn empty_edsm_lookup(move status: str) -> EdsmLookup {
         estimated_mapped: 0,
         allegiance: "",
         security: "",
+        bodies: [],
+        spoiler_hidden: false,
     }
 }
 
 pub fn parse_edsm_bodies(body: str) -> EdsmBodies fails { std.json.Bad } {
+    if body.trim().is_empty() {
+        return EdsmBodies { name: .None, bodyCount: .None, bodies: .None }
+    }
     std.json.decode<EdsmBodies>(body)?
+}
+
+pub fn edsm_body_to_detail(body: EdsmBody, ix: i64) -> BodyDetailRow {
+    let kind = body.r#type ?? "Planet"
+    let sub = body.subType.clone() ?? (body.spectralClass.clone() ?? kind.clone())
+    let terraform = body.terraformingState.clone() ?? ""
+    let terraformable: i64 = if ascii_lower(terraform).contains("terraformable") { 1 } else { 0 }
+    let landable: i64 = if body.isLandable ?? false { 1 } else { 0 }
+    let discovered: i64 = if body.discovery is .Some(_) { 1 } else { 0 }
+    BodyDetailRow {
+        id: -(ix + 1),
+        body_id: body.bodyId ?? ix,
+        name: body.name.clone(),
+        body_type: kind.clone(),
+        sub_type: .Some(sub.clone()),
+        distance_ls: body.distanceToArrival,
+        mass: .Some(body.earthMasses ?? (body.solarMasses ?? 0.0)),
+        gravity: body.gravity,
+        temperature: body.surfaceTemperature,
+        atmosphere_type: body.atmosphereType.clone(),
+        volcanism: body.volcanismType.clone(),
+        landable,
+        terraformable,
+        was_discovered: discovered,
+        was_mapped: 0,
+        discovered_by_me: 0,
+        mapped_by_me: 0,
+        was_footfalled: 0,
+        scan_type: .Some("EDSM"),
+        scan_value: estimate_fss_value(sub, terraformable == 1, kind),
+        bio_signals: 0,
+        geo_signals: 0,
+        parent_id: .None,
+    }
+}
+
+pub fn merge_edsm_bodies(local: Vec<BodyDetailRow>, remote: Vec<EdsmBody>) -> Vec<BodyDetailRow> {
+    let out = local.clone()
+    let i: i64 = 0
+    for body in remote {
+        let bid = body.bodyId ?? i
+        let found = false
+        for row in out {
+            if row.body_id == bid || row.name == body.name { found = true }
+        }
+        if !found { out.push(edsm_body_to_detail(body, i)) }
+        i += 1
+    }
+    out
 }
 
 pub fn parse_edsm_value(body: str) -> EdsmValue fails { std.json.Bad } {
@@ -98,7 +181,11 @@ pub fn lookup_from_payloads(system_body: str, bodies_body: str, value_body: str,
         }
     }
     let bodies = try parse_edsm_bodies(bodies_body)
-    if bodies is .Ok(b) { out.body_count = b.bodyCount ?? 0 }
+    if bodies is .Ok(b) {
+        out.body_count = b.bodyCount ?? 0
+        out.bodies = b.bodies.clone() ?? []
+        if out.body_count == 0 { out.body_count = out.bodies.len().to_i64() }
+    }
     let value = try parse_edsm_value(value_body)
     if value is .Ok(v) {
         out.estimated_value = v.estimatedValue ?? 0

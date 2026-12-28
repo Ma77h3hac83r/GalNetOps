@@ -130,6 +130,12 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                     carbon_btn(mut v, t, "hit-${i}", hit.name.clone(), hit.id == s.system_id, .SelectSystem(hit.id))
                 }
             }
+        } else if s.edsm_enabled && !s.search.trim().is_empty() {
+            carbon_btn(mut v, t, "open-edsm", s.search.trim(), false, .OpenEdsmSystem)
+            ui.kit.tooltip(mut v, "open-edsm-tip", "Open EDSM system", kit_mode(s.theme))
+        }
+        if s.spoiler_notice {
+            ink(mut v, t, "spoiler-note", "Spoiler-free active — unvisited bodies hidden", true)
         }
         v.row("summary", ui.Box { gap: 16.0, style: panel }) { mut v =>
             ink(mut v, t, "sys", if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }, false)
@@ -150,12 +156,16 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 section(mut v, t, "map-label", "SYSTEM MAP")
                 draw_map(s, mut v, t)
                 section(mut v, t, "tree-label", "BODIES")
+                if s.bodies.len() == 0 && !s.spoiler_notice {
+                    ink(mut v, t, "nobody-list", "No bodies", true)
+                }
                 v.scroll("body-list", ui.Box { h: .Fill }) { mut v =>
                     for i in 0..s.bodies.len() {
                         let body = s.bodies[i]
                         let indent = if body_is_moon(body) { "  " } else { "" }
                         v.row_ix(i, ui.Box { gap: 8.0, align: .Center }) { mut v =>
                             carbon_btn(mut v, t, "body-${i}", "${indent}${body.name}", i.to_i64() == s.selected_body, .SelectBody(i.to_i64()))
+                            if (body.scan_type ?? "") == "EDSM" { badge(mut v, t, "edsm-${i}", "EDSM", "info") }
                             if body.bio_signals > 0 { badge(mut v, t, "lb-${i}", "B${body.bio_signals}", "info") }
                             if body.geo_signals > 0 { badge(mut v, t, "lg-${i}", "G${body.geo_signals}", "warning") }
                         }
@@ -166,6 +176,7 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 section(mut v, t, "detail-label", "BODY")
                 if selected_body(s) is .Some(body) {
                     ink(mut v, t, "bname", body.name.clone(), false)
+                    if (body.scan_type ?? "") == "EDSM" { badge(mut v, t, "edsm-detail", "EDSM", "info") }
                     draw_body_badges(body, mut v, t)
                     ink(mut v, t, "class", "${body.sub_type ?? body.body_type.clone()}", true)
                     ink(mut v, t, "mass", "Mass ${body.mass ?? 0.0}", true)
@@ -214,6 +225,8 @@ fn draw_history(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             carbon_btn(mut v, t, "json", "JSON", false, .ExportHistory("json"))
             ui.kit.tooltip(mut v, "export-tip", "Write route history to disk", kit_mode(s.theme))
         }
+        if s.history.len() == 0 { ink(mut v, t, "no-history", "No jumps", true) }
+        if !s.status.is_empty() && s.tab == 1 { ink(mut v, t, "history-status", s.status.clone(), true) }
         let at = s.history_list.shown()
         v.list("history-list", ui.Box { h: .Fill }, at) { mut v =>
             let i = at.first
@@ -374,6 +387,14 @@ fn draw_codex(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 carbon_btn(mut v, t, "cat-${i}", name.clone(), s.codex_filter == name, .CodexFilter(name))
             }
         }
+        v.row("codex-tools", ui.Box { gap: 8.0 }) { mut v =>
+            v.field("cq", "Search", s.codex_query.clone(), ui.FieldSpec {}, { move text => .CodexQuery(text) })
+            carbon_btn(mut v, t, "codex-csv", "CSV", false, .ExportCodex("csv"))
+            carbon_btn(mut v, t, "codex-json", "JSON", false, .ExportCodex("json"))
+            ui.kit.tooltip(mut v, "codex-export-tip", "Write codex to disk", kit_mode(s.theme))
+        }
+        if s.codex.len() == 0 { ink(mut v, t, "no-codex", "No entries", true) }
+        if !s.status.is_empty() && s.tab == 4 { ink(mut v, t, "codex-status", s.status.clone(), true) }
         if !s.records_label.is_empty() {
             ink(mut v, t, "codex-records", s.records_label.clone(), true)
         }
@@ -424,8 +445,11 @@ fn draw_settings(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             v.field("import", "Import path", s.import_path.clone(), ui.FieldSpec {}, { move text => .ImportPath(text) })
             v.row("data-actions", ui.Box { gap: 6.0 }) { mut v =>
                 carbon_btn(mut v, t, "do-backup", "Backup", false, .Backup)
+                ui.kit.tooltip(mut v, "backup-tip", "Write WAL backup", kit_mode(s.theme))
                 carbon_btn(mut v, t, "do-import", "Import", false, .ImportDb)
+                ui.kit.tooltip(mut v, "import-tip", "Validate and stage import", kit_mode(s.theme))
                 carbon_btn(mut v, t, "do-clear", "Clear", false, .AskClear)
+                ui.kit.tooltip(mut v, "clear-tip", "Clear exploration data", kit_mode(s.theme))
             }
             if s.confirm_clear {
                 ink(mut v, t, "confirm-text", "Clear exploration data?", false)

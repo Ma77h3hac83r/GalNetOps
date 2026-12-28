@@ -1,7 +1,7 @@
 namespace galnetops
 
 pub fn greet() -> str {
-    "GalNetOps Blood Phase 5 engine (Blood 0.0.25)\n"
+    "GalNetOps Blood Phase 6 engine (Blood 0.0.25)\n"
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {

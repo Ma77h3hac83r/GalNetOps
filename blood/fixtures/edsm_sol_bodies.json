@@ -1,0 +1,55 @@
+{
+  "id": 27,
+  "id64": 10477373803,
+  "name": "Sol",
+  "bodyCount": 3,
+  "bodies": [
+    {
+      "id": 1,
+      "bodyId": 0,
+      "name": "Sol",
+      "type": "Star",
+      "subType": "G (White-Yellow) Star",
+      "spectralClass": "G2 V",
+      "distanceToArrival": 0.0,
+      "surfaceTemperature": 5778.0,
+      "solarMasses": 1.0,
+      "isLandable": false,
+      "terraformingState": "",
+      "atmosphereType": "",
+      "volcanismType": "",
+      "discovery": { "commander": "CMDR Test", "date": "3300-01-01" }
+    },
+    {
+      "id": 2,
+      "bodyId": 3,
+      "name": "Earth",
+      "type": "Planet",
+      "subType": "Earth-like world",
+      "distanceToArrival": 499.123,
+      "gravity": 1.0,
+      "surfaceTemperature": 288.0,
+      "isLandable": false,
+      "terraformingState": "",
+      "atmosphereType": "Nitrogen",
+      "volcanismType": "",
+      "earthMasses": 1.0,
+      "discovery": { "commander": "CMDR Test", "date": "3300-01-02" }
+    },
+    {
+      "id": 3,
+      "bodyId": 4,
+      "name": "Mars",
+      "type": "Planet",
+      "subType": "Rocky body",
+      "distanceToArrival": 760.4,
+      "gravity": 0.38,
+      "surfaceTemperature": 210.0,
+      "isLandable": true,
+      "terraformingState": "Terraformable",
+      "atmosphereType": "CarbonDioxide",
+      "volcanismType": "",
+      "earthMasses": 0.107
+    }
+  ]
+}

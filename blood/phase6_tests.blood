@@ -1,0 +1,140 @@
+namespace galnetops
+
+fn seed_sol_edsm_cache() needs { sql.Db, std.sys.Fs } fails { sql.Error, std.sys.IoError, std.Malformed } {
+    let bodies = std.sys.Fs.read_text(fixture_path("edsm_sol_bodies.json")?)?
+    put_edsm_cache("system:Sol", "system", "{\"name\":\"Sol\",\"id64\":10477373803,\"information\":{\"allegiance\":\"Federation\",\"security\":\"High\"}}", "9999999999999")?
+    put_edsm_cache("bodies:Sol", "bodies", bodies, "9999999999999")?
+    put_edsm_cache("value:Sol", "value", "{\"name\":\"Sol\",\"estimatedValue\":12345,\"estimatedValueMapped\":67890}", "9999999999999")?
+}
+
+test "EDSM bodies JSON parses full body entries" {
+    provide { std.sys.Host } {
+        let raw = std.sys.Fs.read_text(fixture_path("edsm_sol_bodies.json")?)?
+        let parsed = parse_edsm_bodies(raw)?
+        assert (parsed.bodyCount ?? 0) == 3
+        let bodies = parsed.bodies ?? []
+        assert bodies.len() == 3
+        assert bodies[1].name == "Earth"
+        assert (bodies[1].atmosphereType ?? "") == "Nitrogen"
+        assert (bodies[2].isLandable ?? false)
+        let row = edsm_body_to_detail(bodies[2], 2)
+        assert (row.scan_type ?? "") == "EDSM"
+        assert row.landable == 1
+        assert row.terraformable == 1
+    }
+}
+
+test "Explorer populates Sol from EDSM cache when no local scans" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        seed_sol_edsm_cache()?
+        let s = UiState.blank("memory")
+        s.setup_open = false
+        s.live_session = true
+        s.edsm_enabled = true
+        s.system_name = "Sol"
+        s.system_id = 0
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .RefreshEdsm, mut cmds)
+        assert s.bodies.len() == 3
+        assert s.bodies[1].name == "Earth"
+        assert (s.bodies[0].scan_type ?? "") == "EDSM"
+        on(mut s, .SelectBody(1), mut cmds)
+        assert s.selected_body == 1
+        assert (s.bodies[1].atmosphere_type ?? "") == "Nitrogen"
+        s.tab = 0
+        scene_step_phase6(s)
+    }
+}
+
+test "spoiler-free hides unvisited EDSM bodies with notice" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        seed_sol_edsm_cache()?
+        let s = UiState.blank("memory")
+        s.setup_open = false
+        s.edsm_enabled = true
+        s.edsm_spoiler_free = true
+        s.system_name = "Sol"
+        s.system_id = 0
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .RefreshEdsm, mut cmds)
+        assert s.spoiler_notice
+        assert s.bodies.len() == 0
+        scene_step_phase6(s)
+    }
+}
+
+test "history and codex export write files and settings backup clear" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
+        let s = seeded_state_phase6()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .Pick(1), mut cmds)
+        on(mut s, .HistoryQuery("Sol"), mut cmds)
+        on(mut s, .ExportHistory("csv"), mut cmds)
+        assert s.status.contains("route-history.csv")
+        assert std.sys.Fs.exists("route-history.csv")?
+        on(mut s, .ExportHistory("json"), mut cmds)
+        assert std.sys.Fs.exists("route-history.json")?
+        on(mut s, .Pick(4), mut cmds)
+        on(mut s, .CodexFilter("Biology"), mut cmds)
+        on(mut s, .CodexQuery("Bacterium"), mut cmds)
+        assert s.codex.len() >= 1
+        on(mut s, .CodexFilter("Thargoid"), mut cmds)
+        assert s.codex.len() == 0
+        on(mut s, .CodexFilter("All"), mut cmds)
+        on(mut s, .CodexQuery(""), mut cmds)
+        on(mut s, .ExportCodex("csv"), mut cmds)
+        assert std.sys.Fs.exists("codex.csv")?
+        on(mut s, .ExportCodex("json"), mut cmds)
+        assert std.sys.Fs.exists("codex.json")?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-phase6")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let live = dir.join("phase6-live.db")?
+        let bak = dir.join("phase6-backup.db")?
+        provide { sql.sqlite.Open(live, .{}) } {
+            apply_schema()?
+            ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
+            backup_database(live, bak)?
+        }
+        assert std.sys.Fs.exists(bak)?
+        s.backup_path = bak.clone()
+        s.status = "Backup written ${bak}"
+        assert s.status.contains(bak)
+        on(mut s, .AskClear, mut cmds)
+        assert s.confirm_clear
+        on(mut s, .ConfirmClear, mut cmds)
+        assert !s.confirm_clear
+        let systems = sql"SELECT COUNT(*) FROM systems".scalar<i64>()?
+        assert systems == 0
+        scene_step_phase6(s)
+    }
+}
+
+fn seeded_state_phase6() -> UiState needs { std.sys.Fs, std.sys.Clock, sql.Db } fails { std.sys.IoError, std.Malformed, sql.Error } {
+    apply_schema()?
+    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)
+    ingest_events(events)?
+    let s = UiState.blank("memory")
+    load_ui_state(mut s)?
+    s.setup_open = false
+    s
+}
+
+fn scene_step_phase6(s: UiState) {
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
+
+test "linux journal candidates include lutris and proton paths" {
+    let linux = linux_journal_candidates("/home/cmdr")
+    assert linux.len() >= 5
+    assert linux[0].contains("compatdata/359320")
+    let blob = std.text.join(linux, "\n")
+    assert blob.contains("lutris") || blob.contains("Games/elite-dangerous")
+    let all = all_journal_candidates("/home/cmdr")
+    assert all.len() > linux.len()
+}

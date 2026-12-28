@@ -22,6 +22,9 @@ pub enum Msg {
     ClearWaypoints,
     AddPoi(u64),
     CodexFilter(str),
+    CodexQuery(str),
+    ExportCodex(str),
+    OpenEdsmSystem,
     JournalPath(str),
     UseCandidate(u64),
     DetectPath,
@@ -92,6 +95,12 @@ pub struct UiState {
     pub edastro_status: str,
     pub records_label: str,
     pub edsm_last_ms: u64,
+    pub spoiler_notice: bool,
+    pub export_path: str,
+    pub backfill_files: i64,
+    pub backfill_events: i64,
+    pub backfill_skipped: i64,
+    pub codex_query: str,
     pub stats: UiStats,
     pub ranks: Vec<str>,
     pub rare: Vec<str>,
@@ -202,6 +211,12 @@ pub fn UiState.blank(db_path: str) -> UiState {
         edastro_status: "offline",
         records_label: "",
         edsm_last_ms: 0,
+        spoiler_notice: false,
+        export_path: "",
+        backfill_files: 0,
+        backfill_events: 0,
+        backfill_skipped: 0,
+        codex_query: "",
         stats: empty_stats(),
         ranks: [],
         rare: [],
@@ -309,7 +324,7 @@ pub fn load_ui_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Er
     s.stats = ui_statistics()?
     s.body_types = body_type_counts()?
     s.genera = genus_counts()?
-    s.codex = codex_filtered(s.codex_filter.clone())?
+    s.codex = filter_codex_category(filter_codex_rows(codex_filtered("All")?, s.codex_query.clone()), s.codex_filter.clone())
     s.codex_list = make_vlist(s.codex.len(), 32.0)
     s.ranks = [
         "Explore ${rank_name("explore", parse_rank(setting_or("rank_explore", "0")?))}",
@@ -330,12 +345,13 @@ fn parse_rank(text: str) -> i64 {
 
 pub fn reload_system(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
     if s.system_id == 0 {
-        s.system_name = ""
-        s.bodies = []
-        s.biologicals = []
-        s.region_name = ""
-        s.body_count = 0
-        s.system_value = 0
+        if s.system_name.trim().is_empty() {
+            s.bodies = []
+            s.biologicals = []
+            s.region_name = ""
+            s.body_count = 0
+            s.system_value = 0
+        }
         return
     }
     let sys = sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE id = ${s.system_id}".query_opt<SystemRow>()?
@@ -423,7 +439,7 @@ pub fn refresh_live_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { s
     s.search_hits = if s.search.trim().is_empty() { [] } else { search_systems(s.search.clone())? }
     s.history = route_history_filtered(s.history_query.clone(), s.history_session.clone(), 500)?
     s.history_list = make_vlist(s.history.len(), 32.0)
-    s.codex = codex_filtered(s.codex_filter.clone())?
+    s.codex = filter_codex_category(filter_codex_rows(codex_filtered("All")?, s.codex_query.clone()), s.codex_filter.clone())
     s.codex_list = make_vlist(s.codex.len(), 32.0)
     reload_system(mut s)?
 }
@@ -443,13 +459,69 @@ pub fn refresh_route_metrics(mut s: UiState) needs { sql.Db } {
     s.route_jumps = estimate_jump_count(s.route_distance_ly, s.jump_range)
 }
 
-pub fn apply_edsm_lookup(mut s: UiState, hit: EdsmLookup) {
+pub fn apply_edsm_lookup(mut s: UiState, hit: EdsmLookup) needs { std.sys.Fs } {
     s.edsm_status = hit.status.clone()
     s.edsm_body_count = hit.body_count
     s.edsm_value = hit.estimated_value
     s.edsm_mapped_value = hit.estimated_mapped
     s.edsm_allegiance = hit.allegiance.clone()
+    s.spoiler_notice = hit.spoiler_hidden
+    if !hit.system_name.trim().is_empty() && s.system_name.trim().is_empty() {
+        s.system_name = hit.system_name.clone()
+    }
     if hit.body_count > 0 && s.body_count == 0 { s.body_count = hit.body_count }
+    if !hit.spoiler_hidden && hit.bodies.len() > 0 {
+        s.bodies = merge_edsm_bodies(s.bodies.clone(), hit.bodies.clone())
+        if s.body_count == 0 { s.body_count = s.bodies.len().to_i64() }
+        restore_selected_after_merge(mut s)
+        refresh_predictions(mut s)
+    }
+}
+
+fn restore_selected_after_merge(mut s: UiState) {
+    if s.selected_body < 0 && s.bodies.len() > 0 { s.selected_body = 0 }
+    if s.selected_body >= 0 {
+        if s.bodies.get_cloned(s.selected_body.to_u64()) is .Some(body) {
+            s.selected_body_id = body.id
+        }
+    }
+}
+
+pub fn filter_codex_category(rows: Vec<CodexDetailRow>, filter: str) -> Vec<CodexDetailRow> {
+    let out: Vec<CodexDetailRow> = []
+    for row in rows {
+        if codex_matches(filter.clone(), row.category.clone(), row.subcategory.clone()) {
+            out.push(row.clone())
+        }
+    }
+    out
+}
+
+pub fn filter_codex_rows(move rows: Vec<CodexDetailRow>, query: str) -> Vec<CodexDetailRow> {
+    if query.trim().is_empty() { return rows }
+    let needle = ascii_lower(query.trim())
+    let out: Vec<CodexDetailRow> = []
+    for row in rows {
+        let blob = ascii_lower("${row.name} ${row.category} ${row.subcategory} ${row.system_name}")
+        if blob.contains(needle) { out.push(row.clone()) }
+    }
+    out
+}
+
+pub fn codex_csv(rows: Vec<CodexDetailRow>) -> str {
+    let out = "name,category,subcategory,system\n"
+    for r in rows {
+        out.push("${r.name},${r.category},${r.subcategory},${r.system_name}\n")
+    }
+    out
+}
+
+pub fn codex_json(rows: Vec<CodexDetailRow>) -> str {
+    let parts: Vec<str> = []
+    for r in rows {
+        parts.push("{\"name\":\"${r.name}\",\"category\":\"${r.category}\",\"system\":\"${r.system_name}\"}")
+    }
+    "[${std.text.join(parts, ",")}]"
 }
 
 pub fn encode_waypoints(items: Vec<Waypoint>) -> str {

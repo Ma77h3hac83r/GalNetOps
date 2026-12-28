@@ -44,7 +44,12 @@ pub fn lookup_edsm(name: str, enabled: bool, spoiler_free: bool, visited: bool, 
         if values.0 is .Some(v) { value_body = v }
         if values.1 == "online" { status = "online" }
     }
-    lookup_from_payloads(sys_body, bodies_body, value_body, status)
+    let hit = lookup_from_payloads(sys_body, bodies_body, value_body, status)
+    if spoiler_free && !visited {
+        hit.spoiler_hidden = true
+        hit.bodies = []
+    }
+    hit
 }
 
 pub fn load_local_gec_pois() -> Vec<GecPoi> needs { std.sys.Fs } {

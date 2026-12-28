@@ -102,13 +102,31 @@ pub fn parse_journal_file(path: str) -> Vec<JournalEvent> needs { std.sys.Fs } f
     parse_journal(std.sys.Fs.read_text(path)?)
 }
 
+@derive(Eq, Show)
+pub struct BackfillSummary {
+    pub files: i64,
+    pub events: i64,
+    pub skipped: i64,
+    pub state: EngineState,
+}
+
 pub fn backfill_folder(folder: str) -> EngineState needs { std.sys.Fs, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+    backfill_with_summary(folder)?.state
+}
+
+pub fn backfill_with_summary(folder: str) -> BackfillSummary needs { std.sys.Fs, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
     let state = EngineState.new()
+    let files: i64 = 0
+    let events: i64 = 0
+    let skipped: i64 = 0
     let source_dir = journal_source_dir(folder)
     for file in list_journal_files(folder)? {
+        files += 1
         let text: Option<str> = try std.sys.Fs.read_text(file)
         let .Some(body) = text else { continue }
         let parsed = parse_journal_resilient(body)
+        skipped += parsed.skipped
+        events += parsed.events.len().to_i64()
         ingest_events(parsed.events.clone())?
         for ev in parsed.events { apply_state(mut state, ev) }
         if state.route_destination is .None {
@@ -118,5 +136,5 @@ pub fn backfill_folder(folder: str) -> EngineState needs { std.sys.Fs, sql.Db } 
             }
         }
     }
-    state
+    BackfillSummary { files, events, skipped, state }
 }

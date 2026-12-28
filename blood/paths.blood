@@ -13,6 +13,9 @@ pub fn linux_journal_candidates(home: str) -> Vec<str> {
         std.path.join(home, ".steam/steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
         std.path.join(home, ".local/share/Steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
         std.path.join(home, ".var/app/com.valvesoftware.Steam/.steam/steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, "Games/elite-dangerous/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, ".local/share/lutris/runners/wine/elite-dangerous/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, "Saved Games/Frontier Developments/Elite Dangerous"),
     ]
 }
 
@@ -29,6 +32,22 @@ pub fn journal_candidates(os_name: str, home: str) -> Vec<str> {
         "windows" => windows_journal_candidates(home),
         "macos" => macos_journal_candidates(home),
         _ => linux_journal_candidates(home),
+    }
+}
+
+pub fn all_journal_candidates(home: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for path in linux_journal_candidates(home) { out.push(path.clone()) }
+    for path in windows_journal_candidates(home) { out.push(path.clone()) }
+    for path in macos_journal_candidates(home) { out.push(path.clone()) }
+    out
+}
+
+pub fn host_os_name() -> str {
+    match std.os.target() {
+        .Windows => "windows",
+        .MacOs => "macos",
+        _ => "linux",
     }
 }
 
