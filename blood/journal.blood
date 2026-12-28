@@ -65,6 +65,13 @@ pub struct FSSDiscoveryScan {
 }
 
 @derive(std.Json, Eq, Show)
+pub struct BodyParent {
+    pub Star: Option<i64>,
+    pub Planet: Option<i64>,
+    pub Null: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
 pub struct Scan {
     pub timestamp: str,
     pub event: str,
@@ -89,6 +96,7 @@ pub struct Scan {
     pub WasDiscovered: Option<bool>,
     pub WasMapped: Option<bool>,
     pub WasFootfalled: Option<bool>,
+    pub Parents: Option<Vec<BodyParent>>,
 }
 
 @derive(std.Json, Eq, Show)
@@ -435,4 +443,28 @@ pub fn fixture_path(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoErr
     let direct = std.path.join("fixtures", name)
     if std.sys.Fs.exists(direct)? { return direct }
     std.path.join(std.path.join("blood", "fixtures"), name)
+}
+
+fn exe_relative_data(name: str) -> Option<str> needs { std.sys.Fs } {
+    let linked = try std.sys.Fs.read_link("/proc/self/exe")
+    let .Ok(exe) = linked else { return .None }
+    let parent = try std.path.parent(exe)
+    let .Ok(dir) = parent else { return .None }
+    let beside = std.path.join(std.path.join(dir, "data"), name)
+    let beside_ok = try std.sys.Fs.exists(beside)
+    if beside_ok is .Ok(true) { return .Some(beside) }
+    let nested = std.path.join(dir, std.path.join(std.path.join("blood", "data"), name))
+    let nested_ok = try std.sys.Fs.exists(nested)
+    if nested_ok is .Ok(true) { return .Some(nested) }
+    .None
+}
+
+/// Resolve `data/<name>` from `blood/`, the repository root, or beside the executable.
+pub fn data_path(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let direct = std.path.join("data", name)
+    if std.sys.Fs.exists(direct)? { return direct }
+    let nested = std.path.join(std.path.join("blood", "data"), name)
+    if std.sys.Fs.exists(nested)? { return nested }
+    if exe_relative_data(name) is .Some(found) { return found }
+    nested
 }

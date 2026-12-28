@@ -134,7 +134,7 @@ test "formula parity against TypeScript scan and bio values" {
 
 test "sol maps to Inner Orion Spur" {
     provide { std.sys.Host } {
-        let map = load_region_map("data/RegionMapData.json")?
+        let map = load_region_map(data_path("RegionMapData.json")?)?
         let found_region = find_galactic_region(map, 0.0, 0.0)
         assert found_region is .Some(_)
         if found_region is .Some(r) {

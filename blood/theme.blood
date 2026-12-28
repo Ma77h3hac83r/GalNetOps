@@ -137,6 +137,37 @@ pub fn carbon_button(t: CarbonTheme, primary: bool) -> ui.Style {
     }
 }
 
+pub fn carbon_badge(t: CarbonTheme, tone: str) -> ui.Style {
+    let ink = match tone {
+        "success" => t.success,
+        "warning" => t.warning,
+        "info" => t.info,
+        "error" => t.error,
+        _ => t.text_primary,
+    }
+    ui.Style {
+        bg: .Some(t.layer_02),
+        color: .Some(ink),
+        border_w: 1.0,
+        border: .Some(t.border_strong),
+        radius: 0.0,
+        pad: ui.Insets.xy(6.0, 2.0),
+        font: ui.Font.sized(11.0, ui.FACE_MEDIUM),
+    }
+}
+
+pub fn carbon_notice(t: CarbonTheme) -> ui.Style {
+    ui.Style {
+        bg: .Some(t.layer_02),
+        color: .Some(t.text_primary),
+        border_w: 1.0,
+        border: .Some(t.interactive),
+        radius: 0.0,
+        pad: ui.Insets.xy(12.0, 8.0),
+        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+    }
+}
+
 pub fn carbon_tab(t: CarbonTheme, active: bool) -> ui.Style {
     ui.Style {
         bg: .Some(if active { t.layer_02 } else { t.layer_01 }),

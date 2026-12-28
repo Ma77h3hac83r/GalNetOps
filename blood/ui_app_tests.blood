@@ -70,7 +70,7 @@ test "explorer selects a body and shows exobiology predictions" {
         assert s.selected_body == 0
         scene_step(s)
         // Earth is nitrogen / earthlike, so predictions may be empty; a rocky CO2 body is the live estimator case.
-        let catalog = load_exobiology_species("data/exobiology_species.json")?
+        let catalog = load_exobiology_species(data_path("exobiology_species.json")?)?
         let predicted = estimate_possible_genera(catalog, EstimatorParams {
             atmosphere: "CarbonDioxide",
             temp_k: 180.0,

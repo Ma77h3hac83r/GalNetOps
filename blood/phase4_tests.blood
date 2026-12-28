@@ -1,0 +1,148 @@
+namespace galnetops
+
+fn write_db(path: str, marker: str) needs { std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { sql.sqlite.Open(path, .{}) } {
+        apply_schema()?
+        put_setting("swap_marker", marker)?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?)?
+    }
+}
+
+test "data_path finds RegionMapData and exobiology species" {
+    provide { std.sys.Host } {
+        let map_path = data_path("RegionMapData.json")?
+        let bio_path = data_path("exobiology_species.json")?
+        assert std.sys.Fs.exists(map_path)?
+        assert std.sys.Fs.exists(bio_path)?
+        let map = load_region_map(map_path)?
+        assert map.regions.len() > 0
+        let catalog = load_exobiology_species(bio_path)?
+        assert catalog.genera.len() > 0
+    }
+}
+
+test "startup swap replaces galnetops.db from galnetops-import.db" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-swap")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let live = dir.join("galnetops.db")?
+        let imported = dir.join("galnetops-import.db")?
+        write_db(live, "OldCmdr")?
+        write_db(imported, "ImportCmdr")?
+        assert swap_imported_database(live)?
+        assert std.sys.Fs.exists(live)?
+        assert std.sys.Fs.exists("${live}.bak")?
+        assert !std.sys.Fs.exists(imported)?
+        provide { sql.sqlite.Open(live, .{}) } {
+            assert (get_setting("swap_marker")? ?? "") == "ImportCmdr"
+        }
+        provide { sql.sqlite.Open("${live}.bak", .{}) } {
+            assert (get_setting("swap_marker")? ?? "") == "OldCmdr"
+        }
+        assert !swap_imported_database(live)?
+    }
+}
+
+fn live_scan_line() -> str {
+    "{\"timestamp\":\"2026-12-02T18:06:00Z\",\"event\":\"Scan\",\"ScanType\":\"Detailed\",\"BodyName\":\"Achenar 3\",\"BodyID\":3,\"Parents\":[{\"Star\":0}],\"StarSystem\":\"Achenar\",\"SystemAddress\":27000000003,\"DistanceFromArrivalLS\":812.5,\"PlanetClass\":\"Rocky body\",\"AtmosphereType\":\"CarbonDioxide\",\"Volcanism\":\"\",\"MassEM\":0.2,\"Radius\":2400000.0,\"SurfaceGravity\":1.96,\"SurfaceTemperature\":180.0,\"Landable\":true,\"TerraformState\":\"Terraformable\",\"WasDiscovered\":false,\"WasMapped\":false,\"WasFootfalled\":false}"
+}
+
+test "live journal tick updates explorer history stats and predictions" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-live")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let journal = dir.join("Journal.2026-12-02T180000.01.log")?
+        std.sys.write_text(journal, "{\"timestamp\":\"2026-12-02T18:00:00Z\",\"event\":\"Fileheader\",\"part\":1,\"language\":\"English\\\\UK\",\"Odyssey\":true,\"gameversion\":\"4.0\",\"build\":\"b\"}\n")?
+        put_setting("journal_path", dir.path())?
+        let s = UiState.blank("memory")
+        s.journal_path = dir.path()
+        s.live_session = true
+        s.setup_open = false
+        let backfilled: Option<EngineState> = try backfill_folder(dir.path())
+        assert backfilled is .Some(_)
+        arm_journal_tail(mut s, true)
+        s.tab = 3
+        s.search = ""
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:05:00Z\",\"event\":\"FSDJump\",\"StarSystem\":\"Achenar\",\"SystemAddress\":27000000003,\"StarPos\":[67.5,-119.46875,24.84375],\"Body\":\"Achenar\",\"BodyID\":0,\"BodyType\":\"Star\",\"JumpDist\":12.5,\"FuelUsed\":0.8,\"FuelLevel\":30.0}\n")?
+        append_text(journal, "${live_scan_line()}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:06:30Z\",\"event\":\"FSSBodySignals\",\"BodyName\":\"Achenar 3\",\"BodyID\":3,\"SystemAddress\":27000000003,\"Signals\":[{\"Type\":\"$$SAA_SignalType_Biological;\",\"Type_Localised\":\"Biological\",\"Count\":2},{\"Type\":\"$$SAA_SignalType_Geological;\",\"Type_Localised\":\"Geological\",\"Count\":1}]}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:10:00Z\",\"event\":\"SAAScanComplete\",\"BodyName\":\"Achenar 3\",\"BodyID\":3,\"SystemAddress\":27000000003,\"ProbesUsed\":6,\"EfficiencyTarget\":8}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:20:00Z\",\"event\":\"ScanOrganic\",\"ScanType\":\"Log\",\"Genus\":\"$$Codex_Ent_Bacterial_Genus_Name;\",\"Genus_Localised\":\"Bacterium\",\"Species\":\"$$Codex_Ent_Bacterial_01_Name;\",\"Species_Localised\":\"Bacterium Aurasus\",\"Variant_Localised\":\"Bacterium Aurasus - Lime\",\"SystemAddress\":27000000003,\"Body\":3}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:21:00Z\",\"event\":\"CodexEntry\",\"EntryID\":99,\"Name\":\"Bacterium\",\"Name_Localised\":\"Bacterium Aurasus\",\"SubCategory\":\"Organic\",\"SubCategory_Localised\":\"Organic structures\",\"Category\":\"Biology\",\"Category_Localised\":\"Biological and Geological\",\"Region\":\"Inner Orion Spur\",\"Region_Localised\":\"Inner Orion Spur\",\"System\":\"Achenar\",\"SystemAddress\":27000000003,\"BodyID\":3,\"IsNewEntry\":true,\"NewTraitsDiscovered\":false,\"VoucherAmount\":100000}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:22:00Z\",\"event\":\"Rank\",\"Combat\":1,\"Trade\":1,\"Explore\":5,\"Soldier\":1,\"Exobiologist\":2,\"Empire\":1,\"Federation\":1,\"CQC\":0}\n")?
+        append_text(journal, "{\"timestamp\":\"2026-12-02T18:22:01Z\",\"event\":\"Progress\",\"Combat\":10,\"Trade\":10,\"Explore\":40,\"Soldier\":10,\"Exobiologist\":20,\"Empire\":10,\"Federation\":10,\"CQC\":0}\n")?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .Tick, mut cmds)
+        assert s.tab == 3
+        assert s.system_name == "Achenar"
+        assert s.active_system_name == "Achenar"
+        assert s.bodies.len() >= 1
+        let body = s.bodies[0]
+        assert body.name == "Achenar 3"
+        assert body.landable == 1
+        assert body.terraformable == 1
+        assert body.bio_signals == 2
+        assert body.geo_signals == 1
+        assert body.scan_value > 0
+        assert body.mapped_by_me == 1
+        assert s.biologicals.len() >= 1
+        assert s.biologicals[0].scan_progress == 1
+        on(mut s, .SelectBody(0), mut cmds)
+        assert s.predictions.len() > 0
+        assert s.predict_max > 0
+        assert s.history.len() >= 1
+        assert s.stats.systems >= 1
+        assert s.stats.jumps >= 1
+        assert s.stats.biologicals >= 1
+        assert s.codex.len() >= 1
+        scene_step_live(s)
+    }
+}
+
+fn scene_step_live(s: UiState) {
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
+
+test "explorer search keeps viewed system across live jump until Active" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?)?
+        let s = UiState.blank("memory")
+        load_ui_state(mut s)?
+        s.live_session = true
+        s.setup_open = false
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .Search("Sol"), mut cmds)
+        assert s.search_hits.len() >= 1
+        let sol_id = s.search_hits[0].id
+        on(mut s, .SelectSystem(sol_id), mut cmds)
+        assert s.system_name == "Sol"
+        let dir = std.r#test.TempDir.with_prefix("galnetops-jump")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let journal = dir.join("Journal.2026-12-03T180000.01.log")?
+        std.sys.write_text(journal, "{\"timestamp\":\"2026-12-03T18:05:00Z\",\"event\":\"FSDJump\",\"StarSystem\":\"Achenar\",\"SystemAddress\":27000000003,\"StarPos\":[67.5,-119.46875,24.84375],\"Body\":\"Achenar\",\"BodyID\":0,\"BodyType\":\"Star\",\"JumpDist\":12.5,\"FuelUsed\":0.8,\"FuelLevel\":30.0}\n")?
+        s.journal_path = dir.path()
+        arm_journal_tail(mut s, false)
+        s.follow_active = false
+        s.system_id = sol_id
+        s.tab = 1
+        on(mut s, .Tick, mut cmds)
+        assert s.tab == 1
+        assert s.search == "Sol"
+        assert s.system_name == "Sol"
+        assert s.active_system_name == "Achenar"
+        on(mut s, .JumpActive, mut cmds)
+        assert s.system_name == "Achenar"
+        assert s.follow_active
+        scene_step_live(s)
+    }
+}
+
+test "ui_main shell draws the live session notice" {
+    let s = UiState.blank("galnetops.db")
+    assert !s.live_session
+    scene_step_live(s)
+}
