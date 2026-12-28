@@ -68,6 +68,7 @@ pub struct FSSDiscoveryScan {
 pub struct BodyParent {
     pub Star: Option<i64>,
     pub Planet: Option<i64>,
+    pub Ring: Option<i64>,
     pub Null: Option<i64>,
 }
 
@@ -141,9 +142,13 @@ pub struct CodexEntry {
     pub System: str,
     pub SystemAddress: i64,
     pub BodyID: Option<i64>,
-    pub IsNewEntry: bool,
-    pub NewTraitsDiscovered: bool,
+    pub IsNewEntry: Option<bool>,
+    pub NewTraitsDiscovered: Option<bool>,
     pub VoucherAmount: Option<i64>,
+}
+
+pub fn flag_or_false(value: Option<bool>) -> bool {
+    value ?? false
 }
 
 @derive(std.Json, Eq, Show)
@@ -429,14 +434,31 @@ pub fn parse_line(line: str) -> JournalEvent fails { std.json.Bad } {
     }
 }
 
-pub fn parse_journal(text: str) -> Vec<JournalEvent> fails { std.json.Bad } {
-    let out: Vec<JournalEvent> = []
+@derive(Eq, Show)
+pub struct JournalParse {
+    pub events: Vec<JournalEvent>,
+    pub skipped: i64,
+}
+
+/// Parse journal text line by line. Malformed or undecodable lines are skipped.
+pub fn parse_journal_resilient(text: str) -> JournalParse {
+    let events: Vec<JournalEvent> = []
+    let skipped: i64 = 0
     for line in text.lines() {
         let trimmed = line.trim()
         if trimmed.is_empty() { continue }
-        out.push(parse_line(trimmed)?)
+        let parsed = try parse_line(trimmed)
+        if parsed is .Ok(ev) {
+            events.push(ev)
+        } else {
+            skipped += 1
+        }
     }
-    out
+    JournalParse { events, skipped }
+}
+
+pub fn parse_journal(text: str) -> Vec<JournalEvent> {
+    parse_journal_resilient(text).events
 }
 
 pub fn fixture_path(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {

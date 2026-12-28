@@ -61,7 +61,21 @@ pub fn apply_state(mut s: EngineState, ev: JournalEvent) {
     }
 }
 
+pub fn journal_source_dir(path: str) -> str needs { std.sys.Fs } {
+    let st = try std.sys.Fs.stat(path)
+    if st is .Ok(info) && info.kind is .File {
+        let parent = try std.path.parent(path)
+        if parent is .Ok(dir) { return dir }
+    }
+    path.clone()
+}
+
 pub fn list_journal_files(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(folder)? { return [] }
+    let st = std.sys.Fs.stat(folder)?
+    if st.kind is .File {
+        return [folder.clone()]
+    }
     let names: Vec<str> = []
     for e in std.sys.Fs.list(folder)? {
         if is_journal_name(e.name) { names.push(e.name.clone()) }
@@ -78,24 +92,29 @@ pub fn list_journal_files(folder: str) -> Vec<str> needs { std.sys.Fs } fails { 
 }
 
 pub fn load_nav_route_file(folder: str) -> Option<NavRoute> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    let path = std.path.join(folder, "NavRoute.json")
+    let dir = journal_source_dir(folder)
+    let path = std.path.join(dir, "NavRoute.json")
     if !std.sys.Fs.exists(path)? { return .None }
     .Some(std.json.decode<NavRoute>(std.sys.Fs.read_text(path)?)?)
 }
 
-pub fn parse_journal_file(path: str) -> Vec<JournalEvent> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    parse_journal(std.sys.Fs.read_text(path)?)?
+pub fn parse_journal_file(path: str) -> Vec<JournalEvent> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    parse_journal(std.sys.Fs.read_text(path)?)
 }
 
 pub fn backfill_folder(folder: str) -> EngineState needs { std.sys.Fs, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
     let state = EngineState.new()
+    let source_dir = journal_source_dir(folder)
     for file in list_journal_files(folder)? {
-        let events = parse_journal_file(file)?
-        ingest_events(events.clone())?
-        for ev in events { apply_state(mut state, ev) }
+        let text: Option<str> = try std.sys.Fs.read_text(file)
+        let .Some(body) = text else { continue }
+        let parsed = parse_journal_resilient(body)
+        ingest_events(parsed.events.clone())?
+        for ev in parsed.events { apply_state(mut state, ev) }
         if state.route_destination is .None {
-            if load_nav_route_file(folder)? is .Some(route) {
-                apply_state(mut state, .NavRoute(route))
+            let route: Option<Option<NavRoute>> = try load_nav_route_file(source_dir)
+            if route is .Some(.Some(nav)) {
+                apply_state(mut state, .NavRoute(nav))
             }
         }
     }

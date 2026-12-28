@@ -4,7 +4,7 @@ fn write_db(path: str, marker: str) needs { std.sys.Fs, std.sys.Clock } fails { 
     provide { sql.sqlite.Open(path, .{}) } {
         apply_schema()?
         put_setting("swap_marker", marker)?
-        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?)?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
     }
 }
 
@@ -109,7 +109,7 @@ fn scene_step_live(s: UiState) {
 test "explorer search keeps viewed system across live jump until Active" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         apply_schema()?
-        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?)?
+        ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
         let s = UiState.blank("memory")
         load_ui_state(mut s)?
         s.live_session = true

@@ -86,7 +86,7 @@ test "journal path discovery prefers override and linux proton paths" {
 test "sqlite query APIs cover explorer history stats codex settings" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         apply_schema()?
-        ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?)?)?
+        ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?))?
         let sys = current_system()?
         assert sys is .Some(_)
         if sys is .Some(s) {
@@ -110,7 +110,7 @@ test "sqlite backup checkpoints WAL and import validates tables" {
         let dest = dir.join("backup.db")?
         provide { sql.sqlite.Open(src, .{}) } {
             apply_schema()?
-            ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?)?)?
+            ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?))?
             backup_database(src, dest)?
         }
         assert validate_import(dest)?

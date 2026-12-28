@@ -8,7 +8,7 @@ fn scene_step(s: UiState) {
 
 fn seeded_state() -> UiState needs { std.sys.Fs, std.sys.Clock, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
     apply_schema()?
-    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)?
+    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)
     ingest_events(events)?
     put_setting("journal_path", "fixtures")?
     put_setting("theme", "dark")?

@@ -1,0 +1,107 @@
+namespace galnetops
+
+test "real-world journal lines parse CodexEntry Ring parents and sparse events" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text(fixture_path("real-world.journal.jsonl")?)?
+        let parsed = parse_journal_resilient(text)
+        assert parsed.skipped == 0
+        assert parsed.events.len() == 12
+        assert parsed.events[0] is .Fileheader(_)
+        assert parsed.events[3] is .CodexEntry(_)
+        if parsed.events[3] is .CodexEntry(c) {
+            assert c.EntryID == 1200101
+            assert flag_or_false(c.IsNewEntry)
+            assert !flag_or_false(c.NewTraitsDiscovered)
+        } else {
+            assert false
+        }
+        assert parsed.events[5] is .Scan(_)
+        if parsed.events[5] is .Scan(scan) {
+            assert scan.BodyName.contains("Belt Cluster 4")
+            let parents = scan.Parents ?? []
+            assert parents.len() == 3
+            assert (parents[0].Ring ?? -1) == 3
+            assert scan_parent_body_id(scan.Parents.clone()) == 3
+        } else {
+            assert false
+        }
+        assert parsed.events[8] is .SAASignalsFound(_)
+        assert parsed.events[9] is .Touchdown(_)
+        assert parsed.events[10] is .Disembark(_)
+        assert parsed.events[11] is .NavRoute(_)
+    }
+}
+
+test "malformed journal line is skipped without dropping neighbors" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let text = read_fixture_text("real-world.journal.jsonl")?
+        let lines = text.lines()
+        let mixed = ""
+        let i: u64 = 0
+        while i < lines.len() {
+            mixed.push(lines[i])
+            mixed.push("\n")
+            if i == 4 { mixed.push("{ this is not valid json\n") }
+            i += 1
+        }
+        let parsed = parse_journal_resilient(mixed)
+        assert parsed.skipped == 1
+        assert parsed.events.len() == 12
+        ingest_events(parsed.events.clone())?
+        let systems = sql"SELECT COUNT(*) FROM systems".scalar<i64>()?
+        assert systems >= 1
+        let codex = sql"SELECT COUNT(*) FROM codex_entries".scalar<i64>()?
+        assert codex == 2
+        let belt = sql"SELECT parent_id FROM bodies WHERE name = ${"Skueqiae YX-S c20-0 A A Belt Cluster 4"}".scalar<i64>()?
+        assert belt == 3
+    }
+}
+
+fn read_fixture_text(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.read_text(fixture_path(name)?)?
+}
+
+test "single journal log file path backfills without directory listing" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-single-log")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let journal = dir.join("Journal.2026-12-28T040710.01.log")?
+        std.sys.write_text(journal, read_fixture_text("real-world.journal.jsonl")?)?
+        assert folder_has_journals(journal)?
+        let files = list_journal_files(journal)?
+        assert files.len() == 1
+        assert files[0] == journal
+        let state = backfill_folder(journal)?
+        assert state.current_system is .Some(_)
+        if state.current_system is .Some(name) {
+            assert name == "Oevasy SG-Y d0"
+        }
+        let bodies = sql"SELECT COUNT(*) FROM bodies".scalar<i64>()?
+        assert bodies >= 2
+        let commander = get_setting("commander")? ?? ""
+        assert commander == "CMDR Test"
+    }
+}
+
+test "directory backfill continues after a malformed line" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-skip-line")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let journal = dir.join("Journal.2026-12-28T040710.01.log")?
+        let body = read_fixture_text("real-world.journal.jsonl")?
+        let mixed = body.clone()
+        mixed.push("{ broken\n")
+        mixed.push("{\"timestamp\":\"2026-12-28T04:11:00Z\",\"event\":\"FSDJump\",\"StarSystem\":\"Achenar\",\"SystemAddress\":27000000003,\"StarPos\":[67.5,-119.46875,24.84375],\"Body\":\"Achenar\",\"BodyID\":0,\"BodyType\":\"Star\",\"JumpDist\":12.5,\"FuelUsed\":0.8,\"FuelLevel\":30.0}\n")
+        std.sys.write_text(journal, mixed)?
+        let state = backfill_folder(dir.path())?
+        assert state.current_system is .Some(_)
+        if state.current_system is .Some(name) {
+            assert name == "Achenar"
+        }
+        let hops = sql"SELECT COUNT(*) FROM route_history".scalar<i64>()?
+        assert hops >= 1
+    }
+}

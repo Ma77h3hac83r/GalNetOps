@@ -99,7 +99,7 @@ test "parse CodexEntry fixture" {
         let ev = parse_line(read_fixture("CodexEntry.json")?)?
         if ev is .CodexEntry(c) {
             assert c.EntryID == 12345
-            assert c.IsNewEntry
+            assert flag_or_false(c.IsNewEntry)
             assert (c.VoucherAmount ?? 0) == 100000
         } else {
             assert false
@@ -122,7 +122,7 @@ test "parse NavRoute fixture" {
 
 test "parse sample journal jsonl" {
     provide { std.sys.Host } {
-        let events = parse_journal(read_fixture("sample.journal.jsonl")?)?
+        let events = parse_journal(read_fixture("sample.journal.jsonl")?)
         assert events.len() == 9
         assert events[0] is .Fileheader(_)
         assert events[8] is .NavRoute(_)

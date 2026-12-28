@@ -210,10 +210,11 @@ pub fn upsert_body(system_id: i64, scan: Scan, raw: str) -> i64 needs { sql.Db }
 pub fn scan_parent_body_id(parents: Option<Vec<BodyParent>>) -> i64 {
     let .Some(rows) = parents else { return 0 }
     if rows.len() == 0 { return 0 }
-    let last = rows[rows.len() - 1]
-    if last.Planet is .Some(id) { return id }
-    if last.Star is .Some(id) { return id }
-    if last.Null is .Some(id) { return id }
+    for row in rows {
+        if row.Ring is .Some(id) { return id }
+        if row.Planet is .Some(id) { return id }
+        if row.Star is .Some(id) { return id }
+    }
     0
 }
 
@@ -247,8 +248,8 @@ pub fn upsert_codex(entry: CodexEntry) needs { sql.Db } fails { sql.Error } {
             sql.text(entry.System.clone()),
             sql.int(entry.SystemAddress),
             sql.int(entry.BodyID ?? 0),
-            sql.int(if entry.IsNewEntry { 1 } else { 0 }),
-            sql.int(if entry.NewTraitsDiscovered { 1 } else { 0 }),
+            sql.int(if flag_or_false(entry.IsNewEntry) { 1 } else { 0 }),
+            sql.int(if flag_or_false(entry.NewTraitsDiscovered) { 1 } else { 0 }),
             sql.int(entry.VoucherAmount ?? 0),
             sql.text(entry.timestamp.clone()),
         ],
