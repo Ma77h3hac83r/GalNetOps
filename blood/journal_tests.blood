@@ -1,7 +1,7 @@
 namespace galnetops
 
 fn read_fixture(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    std.sys.Fs.read_text(fixture_path(name))?
+    std.sys.Fs.read_text(fixture_path(name)?)?
 }
 
 test "parse Fileheader fixture" {

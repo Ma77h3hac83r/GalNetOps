@@ -431,6 +431,8 @@ pub fn parse_journal(text: str) -> Vec<JournalEvent> fails { std.json.Bad } {
     out
 }
 
-pub fn fixture_path(name: str) -> str {
-    std.path.join("fixtures", name)
+pub fn fixture_path(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let direct = std.path.join("fixtures", name)
+    if std.sys.Fs.exists(direct)? { return direct }
+    std.path.join(std.path.join("blood", "fixtures"), name)
 }
