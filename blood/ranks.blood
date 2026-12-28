@@ -1,0 +1,30 @@
+namespace galnetops
+
+pub fn rank_name(category: str, level: i64) -> str {
+    let names: Vec<str> = match category {
+        "combat" => ["Harmless", "Mostly Harmless", "Novice", "Competent", "Expert", "Master", "Dangerous", "Deadly", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        "trade" => ["Penniless", "Mostly Penniless", "Peddler", "Dealer", "Merchant", "Broker", "Entrepreneur", "Tycoon", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        "explore" => ["Aimless", "Mostly Aimless", "Scout", "Surveyor", "Trailblazer", "Pathfinder", "Ranger", "Pioneer", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        "soldier" => ["Defenceless", "Mostly Defenceless", "Rookie", "Soldier", "Gunslinger", "Warrior", "Gladiator", "Deadeye", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        "exobiologist" => ["Directionless", "Mostly Directionless", "Compiler", "Collector", "Cataloguer", "Taxonomist", "Ecologist", "Geneticist", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        "empire" => ["None", "Outsider", "Serf", "Master", "Squire", "Knight", "Lord", "Baron", "Viscount", "Count", "Earl", "Marquis", "Duke", "Prince", "King"],
+        "federation" => ["None", "Recruit", "Cadet", "Midshipman", "Petty Officer", "Chief Petty Officer", "Warrant Officer", "Ensign", "Lieutenant", "Lieutenant Commander", "Post Commander", "Post Captain", "Rear Admiral", "Vice Admiral", "Admiral"],
+        "cqc" => ["Helpless", "Mostly Helpless", "Amateur", "Semi Professional", "Professional", "Champion", "Hero", "Legend", "Elite", "Elite I", "Elite II", "Elite III", "Elite IV", "Elite V"],
+        _ => [],
+    }
+    if level < 0 { return "Level ${level}" }
+    names.get_cloned(level.to_u64()) ?? "Level ${level}"
+}
+
+pub fn reputation_level(value: f64) -> str {
+    if value <= -75.0 { "Hostile" }
+    else if value <= -25.0 { "Unfriendly" }
+    else if value <= 25.0 { "Neutral" }
+    else if value <= 50.0 { "Cordial" }
+    else if value <= 75.0 { "Friendly" }
+    else { "Allied" }
+}
+
+pub fn powerplay_rating(rank: i64) -> str {
+    if rank >= 0 && rank <= 4 { "Rating ${rank + 1}" } else { "Rating ${rank + 1}" }
+}

@@ -1,0 +1,1 @@
+{ "timestamp":"2026-12-01T18:06:30Z", "event":"FSSBodySignals", "BodyName":"Earth", "BodyID":3, "SystemAddress":10477373803, "Signals":[{"Type":"$SAA_SignalType_Biological;","Type_Localised":"Biological","Count":2}] }

@@ -1,0 +1,103 @@
+namespace galnetops
+
+pub const MAX_BACKFILL_FILES: u64 = 1000
+pub const MAX_LINES_PER_FILE: u64 = 1000000
+
+@derive(Eq, Show)
+pub struct EngineState {
+    pub commander: Option<str>,
+    pub game_mode: Option<str>,
+    pub ship: Option<str>,
+    pub is_running: bool,
+    pub current_system: Option<str>,
+    pub landed: bool,
+    pub route_destination: Option<str>,
+    pub jumps_remaining: i64,
+}
+
+pub fn EngineState.new() -> EngineState {
+    EngineState {
+        commander: .None,
+        game_mode: .None,
+        ship: .None,
+        is_running: false,
+        current_system: .None,
+        landed: false,
+        route_destination: .None,
+        jumps_remaining: 0,
+    }
+}
+
+pub fn apply_state(mut s: EngineState, ev: JournalEvent) {
+    match ev {
+        .LoadGame(g) => {
+            s.is_running = true
+            s.commander = .Some(g.Commander.clone())
+            s.game_mode = .Some(g.GameMode.clone())
+            s.ship = .Some((g.Ship_Localised ?? g.Ship).clone())
+        },
+        .Shutdown(_) => s.is_running = false,
+        .FSDJump(j) => {
+            s.current_system = .Some(j.StarSystem.clone())
+            s.landed = false
+            if s.jumps_remaining > 0 { s.jumps_remaining -= 1 }
+        },
+        .CarrierJump(j) => s.current_system = .Some(j.StarSystem.clone()),
+        .Location(j) => s.current_system = .Some(j.StarSystem.clone()),
+        .Touchdown(t) => if t.PlayerControlled { s.landed = true },
+        .Liftoff(t) => if t.PlayerControlled { s.landed = false },
+        .NavRoute(r) => {
+            let hops = r.Route ?? []
+            if hops.len() > 0 {
+                s.route_destination = .Some(hops[hops.len() - 1].StarSystem.clone())
+                s.jumps_remaining = (hops.len() - 1).to_i64()
+            }
+        },
+        .NavRouteClear(_) => {
+            s.route_destination = .None
+            s.jumps_remaining = 0
+        },
+        _ => (),
+    }
+}
+
+pub fn list_journal_files(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let names: Vec<str> = []
+    for e in std.sys.Fs.list(folder)? {
+        if is_journal_name(e.name) { names.push(e.name.clone()) }
+    }
+    names.sort()
+    let out: Vec<str> = []
+    let limit = if names.len() > MAX_BACKFILL_FILES { MAX_BACKFILL_FILES } else { names.len() }
+    let i: u64 = 0
+    while i < limit {
+        out.push(std.path.join(folder, names[i]))
+        i += 1
+    }
+    out
+}
+
+pub fn load_nav_route_file(folder: str) -> Option<NavRoute> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let path = std.path.join(folder, "NavRoute.json")
+    if !std.sys.Fs.exists(path)? { return .None }
+    .Some(std.json.decode<NavRoute>(std.sys.Fs.read_text(path)?)?)
+}
+
+pub fn parse_journal_file(path: str) -> Vec<JournalEvent> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    parse_journal(std.sys.Fs.read_text(path)?)?
+}
+
+pub fn backfill_folder(folder: str) -> EngineState needs { std.sys.Fs, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
+    let state = EngineState.new()
+    for file in list_journal_files(folder)? {
+        let events = parse_journal_file(file)?
+        ingest_events(events.clone())?
+        for ev in events { apply_state(mut state, ev) }
+        if state.route_destination is .None {
+            if load_nav_route_file(folder)? is .Some(route) {
+                apply_state(mut state, .NavRoute(route))
+            }
+        }
+    }
+    state
+}

@@ -1,0 +1,50 @@
+namespace galnetops
+
+@derive(Eq, Show)
+pub struct BodyBioInput {
+    pub planet_class: str,
+    pub atmosphere: str,
+    pub gravity: f64,
+    pub temperature: f64,
+    pub volcanism: str,
+}
+
+pub fn estimate_genera(body: BodyBioInput) -> Vec<str> {
+    let out: Vec<str> = []
+    let planet = normalize_planet_class(body.planet_class)
+    let atmo = ascii_lower(body.atmosphere).replace(" ", "")
+    if planet == "rocky_body" || planet == "high_metal_content_world" || planet == "metal_rich_body" {
+        if atmo.is_empty() || atmo == "none" || atmo.contains("carbondioxide") || atmo.contains("sulfurdioxide") || atmo.contains("sulphurdioxide") || atmo.contains("ammonia") || atmo.contains("methane") || atmo.contains("water") {
+            out.push("Bacterium")
+        }
+    }
+    if (planet == "rocky_body" || planet == "high_metal_content_world") && (atmo.contains("carbondioxide") || atmo.contains("sulfurdioxide") || atmo.contains("water") || atmo.contains("ammonia")) {
+        out.push("Tussock")
+    }
+    if planet == "rocky_body" && atmo.contains("carbondioxide") && body.temperature >= 165.0 {
+        out.push("Stratum")
+    }
+    out
+}
+
+pub fn min_sample_distance_m(genus: str) -> i64 {
+    match genus {
+        "Aleoida" => 150,
+        "Bacterium" => 500,
+        "Cactoida" => 300,
+        "Clypeus" => 150,
+        "Concha" => 150,
+        "Electricae" => 1000,
+        "Fonticulua" => 500,
+        "Frutexa" => 150,
+        "Fumerola" => 100,
+        "Fungoida" => 300,
+        "Osseus" => 800,
+        "Recepta" => 150,
+        "Stratum" => 500,
+        "Tubus" => 800,
+        "Tussock" => 200,
+        "Shrubs" => 150,
+        _ => 0,
+    }
+}

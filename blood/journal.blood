@@ -154,17 +154,230 @@ pub struct NavRoute {
 }
 
 /// Parsed journal line. Unknown events keep the raw JSON so later phases can extend coverage.
+@derive(std.Json, Eq, Show)
+pub struct Continued {
+    pub timestamp: str,
+    pub event: str,
+    pub Part: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Shutdown {
+    pub timestamp: str,
+    pub event: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct CarrierJump {
+    pub timestamp: str,
+    pub event: str,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub StarPos: Vec<f64>,
+    pub Body: str,
+    pub BodyID: i64,
+    pub BodyType: str,
+    pub Docked: bool,
+    pub OnFoot: Option<bool>,
+    pub StationName: Option<str>,
+    pub MarketID: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Location {
+    pub timestamp: str,
+    pub event: str,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub StarPos: Vec<f64>,
+    pub Body: str,
+    pub BodyID: i64,
+    pub BodyType: str,
+    pub Docked: bool,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct FSSAllBodiesFound {
+    pub timestamp: str,
+    pub event: str,
+    pub SystemName: str,
+    pub SystemAddress: i64,
+    pub Count: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct NavRouteClear {
+    pub timestamp: str,
+    pub event: str,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Touchdown {
+    pub timestamp: str,
+    pub event: str,
+    pub PlayerControlled: bool,
+    pub Latitude: f64,
+    pub Longitude: f64,
+    pub NearestDestination: Option<str>,
+    pub NearestDestination_Localised: Option<str>,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub Body: str,
+    pub BodyID: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Liftoff {
+    pub timestamp: str,
+    pub event: str,
+    pub PlayerControlled: bool,
+    pub Latitude: f64,
+    pub Longitude: f64,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub Body: str,
+    pub BodyID: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Disembark {
+    pub timestamp: str,
+    pub event: str,
+    pub SRV: bool,
+    pub Taxi: bool,
+    pub Multicrew: bool,
+    pub ID: i64,
+    pub StarSystem: str,
+    pub SystemAddress: i64,
+    pub Body: str,
+    pub BodyID: i64,
+    pub OnStation: bool,
+    pub OnPlanet: bool,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct SignalCount {
+    pub Type: str,
+    pub Type_Localised: Option<str>,
+    pub Count: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct GenusHint {
+    pub Genus: str,
+    pub Genus_Localised: Option<str>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct FSSBodySignals {
+    pub timestamp: str,
+    pub event: str,
+    pub BodyName: str,
+    pub BodyID: i64,
+    pub SystemAddress: i64,
+    pub Signals: Vec<SignalCount>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct SAASignalsFound {
+    pub timestamp: str,
+    pub event: str,
+    pub BodyName: str,
+    pub BodyID: i64,
+    pub SystemAddress: i64,
+    pub Signals: Vec<SignalCount>,
+    pub Genuses: Option<Vec<GenusHint>>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Rank {
+    pub timestamp: str,
+    pub event: str,
+    pub Combat: i64,
+    pub Trade: i64,
+    pub Explore: i64,
+    pub Soldier: i64,
+    pub Exobiologist: i64,
+    pub Empire: i64,
+    pub Federation: i64,
+    pub CQC: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Progress {
+    pub timestamp: str,
+    pub event: str,
+    pub Combat: i64,
+    pub Trade: i64,
+    pub Explore: i64,
+    pub Soldier: i64,
+    pub Exobiologist: i64,
+    pub Empire: i64,
+    pub Federation: i64,
+    pub CQC: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Reputation {
+    pub timestamp: str,
+    pub event: str,
+    pub Empire: f64,
+    pub Federation: f64,
+    pub Alliance: f64,
+    pub Independent: f64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Powerplay {
+    pub timestamp: str,
+    pub event: str,
+    pub Power: str,
+    pub Rank: i64,
+    pub Merits: i64,
+    pub TimePledged: i64,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct Promotion {
+    pub timestamp: str,
+    pub event: str,
+    pub Combat: Option<i64>,
+    pub Trade: Option<i64>,
+    pub Explore: Option<i64>,
+    pub Soldier: Option<i64>,
+    pub Exobiologist: Option<i64>,
+    pub Empire: Option<i64>,
+    pub Federation: Option<i64>,
+    pub CQC: Option<i64>,
+}
+
 @derive(Eq, Show)
 pub enum JournalEvent {
     Fileheader(Fileheader),
     LoadGame(LoadGame),
+    Continued(Continued),
+    Shutdown(Shutdown),
     FSDJump(FSDJump),
+    CarrierJump(CarrierJump),
+    Location(Location),
     FSSDiscoveryScan(FSSDiscoveryScan),
+    FSSAllBodiesFound(FSSAllBodiesFound),
+    NavRoute(NavRoute),
+    NavRouteClear(NavRouteClear),
+    Touchdown(Touchdown),
+    Liftoff(Liftoff),
+    Disembark(Disembark),
     Scan(Scan),
     SAAScanComplete(SAAScanComplete),
+    FSSBodySignals(FSSBodySignals),
+    SAASignalsFound(SAASignalsFound),
     ScanOrganic(ScanOrganic),
     CodexEntry(CodexEntry),
-    NavRoute(NavRoute),
+    Rank(Rank),
+    Progress(Progress),
+    Reputation(Reputation),
+    Powerplay(Powerplay),
+    Promotion(Promotion),
     Other { event: str, raw: str },
 }
 
@@ -181,13 +394,29 @@ pub fn parse_line(line: str) -> JournalEvent fails { std.json.Bad } {
     match head.event {
         "Fileheader" => .Fileheader(std.json.decode<Fileheader>(trimmed)?),
         "LoadGame" => .LoadGame(std.json.decode<LoadGame>(trimmed)?),
+        "Continued" => .Continued(std.json.decode<Continued>(trimmed)?),
+        "Shutdown" => .Shutdown(std.json.decode<Shutdown>(trimmed)?),
         "FSDJump" => .FSDJump(std.json.decode<FSDJump>(trimmed)?),
+        "CarrierJump" => .CarrierJump(std.json.decode<CarrierJump>(trimmed)?),
+        "Location" => .Location(std.json.decode<Location>(trimmed)?),
         "FSSDiscoveryScan" => .FSSDiscoveryScan(std.json.decode<FSSDiscoveryScan>(trimmed)?),
+        "FSSAllBodiesFound" => .FSSAllBodiesFound(std.json.decode<FSSAllBodiesFound>(trimmed)?),
+        "NavRoute" => .NavRoute(std.json.decode<NavRoute>(trimmed)?),
+        "NavRouteClear" => .NavRouteClear(std.json.decode<NavRouteClear>(trimmed)?),
+        "Touchdown" => .Touchdown(std.json.decode<Touchdown>(trimmed)?),
+        "Liftoff" => .Liftoff(std.json.decode<Liftoff>(trimmed)?),
+        "Disembark" => .Disembark(std.json.decode<Disembark>(trimmed)?),
         "Scan" => .Scan(std.json.decode<Scan>(trimmed)?),
         "SAAScanComplete" => .SAAScanComplete(std.json.decode<SAAScanComplete>(trimmed)?),
+        "FSSBodySignals" => .FSSBodySignals(std.json.decode<FSSBodySignals>(trimmed)?),
+        "SAASignalsFound" => .SAASignalsFound(std.json.decode<SAASignalsFound>(trimmed)?),
         "ScanOrganic" => .ScanOrganic(std.json.decode<ScanOrganic>(trimmed)?),
         "CodexEntry" => .CodexEntry(std.json.decode<CodexEntry>(trimmed)?),
-        "NavRoute" => .NavRoute(std.json.decode<NavRoute>(trimmed)?),
+        "Rank" => .Rank(std.json.decode<Rank>(trimmed)?),
+        "Progress" => .Progress(std.json.decode<Progress>(trimmed)?),
+        "Reputation" => .Reputation(std.json.decode<Reputation>(trimmed)?),
+        "Powerplay" => .Powerplay(std.json.decode<Powerplay>(trimmed)?),
+        "Promotion" => .Promotion(std.json.decode<Promotion>(trimmed)?),
         other => .Other { event: other.clone(), raw: trimmed.clone() },
     }
 }

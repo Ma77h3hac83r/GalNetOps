@@ -245,6 +245,23 @@ pub fn put_edsm_cache(key: str, cache_type: str, data: str, expires_at: str) nee
     )?
 }
 
+pub fn apply_signals(system_address: i64, body_id: i64, signals: Vec<SignalCount>) needs { sql.Db } fails { sql.Error } {
+    let bio: i64 = 0
+    let geo: i64 = 0
+    let human: i64 = 0
+    let thargoid: i64 = 0
+    for s in signals {
+        if s.Type == "$$SAA_SignalType_Biological;" { bio = s.Count }
+        if s.Type == "$$SAA_SignalType_Geological;" { geo = s.Count }
+        if s.Type == "$$SAA_SignalType_Human;" { human = s.Count }
+        if s.Type == "$$SAA_SignalType_Thargoid;" { thargoid = s.Count }
+    }
+    let _ = sql.exec(
+        "UPDATE bodies SET bio_signals = ?, geo_signals = ?, human_signals = ?, thargoid_signals = ? WHERE body_id = ? AND system_id = (SELECT id FROM systems WHERE system_address = ?)",
+        [sql.int(bio), sql.int(geo), sql.int(human), sql.int(thargoid), sql.int(body_id), sql.int(system_address)],
+    )?
+}
+
 pub fn ingest_events(events: Vec<JournalEvent>) needs { sql.Db } fails { sql.Error } {
     for ev in events {
         match ev {
@@ -285,8 +302,34 @@ pub fn ingest_events(events: Vec<JournalEvent>) needs { sql.Db } fails { sql.Err
             },
             .CodexEntry(entry) => upsert_codex(entry)?,
             .LoadGame(_) => put_setting("schema_version", "11")?,
+            .Location(loc) => {
+                let _ = upsert_system(loc.SystemAddress, loc.StarSystem.clone(), loc.StarPos.clone(), loc.timestamp.clone())?
+            },
+            .CarrierJump(jump) => {
+                let id = upsert_system(jump.SystemAddress, jump.StarSystem.clone(), jump.StarPos.clone(), jump.timestamp.clone())?
+                insert_route(id, jump.timestamp.clone(), 0.0, 0.0, "spike")?
+            },
+            .FSSAllBodiesFound(found) => {
+                let _ = sql.exec(
+                    "UPDATE systems SET all_bodies_found = 1, body_count = ? WHERE system_address = ?",
+                    [sql.int(found.Count), sql.int(found.SystemAddress)],
+                )?
+            },
+            .FSSBodySignals(sig) => apply_signals(sig.SystemAddress, sig.BodyID, sig.Signals)?,
+            .SAASignalsFound(sig) => apply_signals(sig.SystemAddress, sig.BodyID, sig.Signals)?,
             .Fileheader(_) => (),
+            .Continued(_) => (),
+            .Shutdown(_) => (),
             .NavRoute(_) => (),
+            .NavRouteClear(_) => (),
+            .Touchdown(_) => (),
+            .Liftoff(_) => (),
+            .Disembark(_) => (),
+            .Rank(_) => (),
+            .Progress(_) => (),
+            .Reputation(_) => (),
+            .Powerplay(_) => (),
+            .Promotion(_) => (),
             .Other { .. } => (),
         }
     }

@@ -1,0 +1,197 @@
+namespace galnetops
+
+test "parse all 24 tracked journal events" {
+    provide { std.sys.Host } {
+        let names = [
+            "Fileheader.json", "LoadGame.json", "Continued.json", "Shutdown.json",
+            "FSDJump.json", "CarrierJump.json", "Location.json", "FSSDiscoveryScan.json",
+            "FSSAllBodiesFound.json", "NavRoute.json", "NavRouteClear.json", "Touchdown.json",
+            "Liftoff.json", "Disembark.json", "Scan.json", "SAAScanComplete.json",
+            "FSSBodySignals.json", "SAASignalsFound.json", "ScanOrganic.json", "CodexEntry.json",
+            "Rank.json", "Progress.json", "Reputation.json", "Powerplay.json", "Promotion.json",
+        ]
+        // 24 watched events plus Fileheader = 25 fixtures; Promotion is the 24th handler event after Fileheader.
+        assert names.len() == 25
+        for name in names {
+            let ev = parse_line(read_fixture(name)?)?
+            assert !(ev is .Other { .. })
+        }
+        assert parse_line(read_fixture("Continued.json")?)? is .Continued(_)
+        assert parse_line(read_fixture("Shutdown.json")?)? is .Shutdown(_)
+        assert parse_line(read_fixture("CarrierJump.json")?)? is .CarrierJump(_)
+        assert parse_line(read_fixture("Location.json")?)? is .Location(_)
+        assert parse_line(read_fixture("FSSAllBodiesFound.json")?)? is .FSSAllBodiesFound(_)
+        assert parse_line(read_fixture("NavRouteClear.json")?)? is .NavRouteClear(_)
+        assert parse_line(read_fixture("Touchdown.json")?)? is .Touchdown(_)
+        assert parse_line(read_fixture("Liftoff.json")?)? is .Liftoff(_)
+        assert parse_line(read_fixture("Disembark.json")?)? is .Disembark(_)
+        assert parse_line(read_fixture("FSSBodySignals.json")?)? is .FSSBodySignals(_)
+        assert parse_line(read_fixture("SAASignalsFound.json")?)? is .SAASignalsFound(_)
+        assert parse_line(read_fixture("Rank.json")?)? is .Rank(_)
+        assert parse_line(read_fixture("Progress.json")?)? is .Progress(_)
+        assert parse_line(read_fixture("Reputation.json")?)? is .Reputation(_)
+        assert parse_line(read_fixture("Powerplay.json")?)? is .Powerplay(_)
+        assert parse_line(read_fixture("Promotion.json")?)? is .Promotion(_)
+    }
+}
+
+test "NavRoute.json sidecar loads hops" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-nav")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let dest = dir.join("NavRoute.json")?
+        std.sys.Fs.copy_file(fixture_path("NavRouteFile.json"), dest)?
+        let route = load_nav_route_file(dir.path())?
+        assert route is .Some(_)
+        if route is .Some(r) {
+            let hops = r.Route ?? []
+            assert hops.len() == 2
+        }
+    }
+}
+
+test "backfill reads journals in chronological order" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-backfill")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        std.sys.write_text(dir.join("Journal.2026-12-01T180000.01.log")?, read_fixture("sample.journal.jsonl")?)?
+        std.sys.write_text(dir.join("Journal.2026-12-02T180000.01.log")?, read_fixture("Location.json")?)?
+        let files = list_journal_files(dir.path())?
+        assert files.len() == 2
+        assert files[0].contains("2026-12-01")
+        let state = backfill_folder(dir.path())?
+        assert state.current_system is .Some(_)
+        let n = sql"SELECT COUNT(*) FROM systems".scalar<i64>()?
+        assert n >= 1
+    }
+}
+
+test "journal path discovery prefers override and linux proton paths" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-path")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        std.sys.write_text(dir.join("Journal.2026-12-01T180000.01.log")?, "{}\n")?
+        let found = detect_journal_path("linux", "/home/nobody", .Some(dir.path()))?
+        assert found is .Some(_)
+        let linux = linux_journal_candidates("/home/cmdr")
+        assert linux[0].contains("compatdata/359320")
+        let win = windows_journal_candidates("/users/cmdr")
+        assert win[0].contains("Saved Games")
+        let mac = macos_journal_candidates("/Users/cmdr")
+        assert mac[0].contains("CrossOver")
+    }
+}
+
+test "sqlite query APIs cover explorer history stats codex settings" {
+    provide { std.sys.Host, sql.sqlite.Memory } {
+        apply_schema()?
+        ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?)?)?
+        let sys = current_system()?
+        assert sys is .Some(_)
+        if sys is .Some(s) {
+            let bodies = system_bodies(s.id)?
+            assert bodies.len() >= 1
+        }
+        assert search_systems("Sol")?.len() == 1
+        assert route_history(10)?.len() >= 1
+        let stats = statistics()?
+        assert stats.total_systems >= 1
+        assert codex_entries()?.len() >= 1
+        assert get_setting("schema_version")? is .Some(_)
+    }
+}
+
+test "sqlite backup checkpoints WAL and import validates tables" {
+    provide { std.sys.Host } {
+        let dir = std.r#test.TempDir.with_prefix("galnetops-backup")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let src = dir.join("src.db")?
+        let dest = dir.join("backup.db")?
+        provide { sql.sqlite.Open(src, .{}) } {
+            apply_schema()?
+            ingest_events(parse_journal(read_fixture("sample.journal.jsonl")?)?)?
+            backup_database(src, dest)?
+        }
+        assert validate_import(dest)?
+    }
+}
+
+test "formula parity against TypeScript scan and bio values" {
+    assert normalize_planet_class("Earthlike body") == "earth_like_world"
+    assert normalize_star_type("G (White-Yellow) Star") == "g"
+    assert normalize_species_name("Bacterium Aurasus") == "bacterium_aurasus"
+    let mapped = calculate_scan_value("Earthlike body", false, false, false, true)
+    assert mapped.final_value == 2022975
+    let terraform = calculate_scan_value("High metal content world", true, false, false, false)
+    assert terraform.final_value == 244500
+    assert estimate_fss_value("Water world", false, "Planet") == 148500
+    assert estimate_dss_value("Water world", false, "Planet") == 741758
+    assert biological_value("Bacterium Aurasus") == 1000000
+    assert rank_name("explore", 8) == "Elite"
+    assert reputation_level(80.0) == "Allied"
+}
+
+test "sol maps to Inner Orion Spur" {
+    provide { std.sys.Host } {
+        let map = load_region_map("data/RegionMapData.json")?
+        let found_region = find_galactic_region(map, 0.0, 0.0)
+        assert found_region is .Some(_)
+        if found_region is .Some(r) {
+            assert (r.name ?? "") == "Inner Orion Spur"
+        }
+    }
+}
+
+test "exobiology estimator and sample distances" {
+    let genera = estimate_genera(BodyBioInput {
+        planet_class: "Rocky body",
+        atmosphere: "CarbonDioxide",
+        gravity: 0.2,
+        temperature: 180.0,
+        volcanism: "",
+    })
+    assert genera.contains("Bacterium")
+    assert min_sample_distance_m("Bacterium") == 500
+}
+
+test "EDSM rate limit retry and memory cache helpers" {
+    assert rate_limit_wait_ms(0, 5000) == 0
+    assert rate_limit_wait_ms(1000, 1500) == 500
+    assert retryable_status(429)
+    assert retryable_status(503)
+    assert !retryable_status(404)
+    let client = EdsmClient.new(true)
+    cache_put(mut client, "system:Sol", "{\"name\":\"Sol\"}", 1000)
+    assert cache_get(client, "system:Sol", 2000) is .Some(_)
+    assert cache_get(client, "system:Sol", 1000 + EDSM_MEMORY_TTL_MS) is .None
+    assert production_tls_config().allow_private_ips == false
+}
+
+test "EDSM stubbed system fetch uses cache-friendly JSON" {
+    provide { http.Client.Stub(.empty()) } {
+        http.ClientStubCtrl.on_get("/api-v1/system", 200, r#"{"name":"Sol","id64":10477373803,"coords":{"x":0.0,"y":0.0,"z":0.0}}"#)
+        let body = tls_get(edsm_system_url("Sol"), production_tls_config())?
+        let sys = parse_edsm_system(body)?
+        assert sys.name == "Sol"
+    }
+}
+
+test "EDAstro GEC JSON sample parses POIs" {
+    provide { std.sys.Host } {
+        let pois = parse_gec_pois(read_fixture("gec_combined_sample.json")?)?
+        assert pois.len() == 3
+        assert pois[0].name == "The Ammonia Lyceum"
+        assert pois[0].galMapSearch.contains("Athaip")
+    }
+}
+
+test "EDAstro records HTML scanner extracts highest axial tilt" {
+    provide { std.sys.Host } {
+        let html = read_fixture("edastro_elw.html")?
+        let summary = scan_records_html(html)
+        assert summary.attributes.contains("Axial Tilt")
+        assert summary.highest_values.len() >= 1
+        assert summary.highest_values[0] > 3.14
+    }
+}

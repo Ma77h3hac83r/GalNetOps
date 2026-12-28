@@ -1,0 +1,93 @@
+namespace galnetops
+
+pub const GEC_COMBINED_URL: str = "https://edastro.com/gec/json/combined"
+pub const GEC_CACHE_MS: u64 = 7200000
+pub const RECORDS_CACHE_DAYS: i64 = 7
+
+@derive(std.Json, Eq, Show)
+pub struct GecPoi {
+    pub id: i64,
+    pub name: str,
+    pub galMapSearch: str,
+    pub source: Option<str>,
+    pub r#type: Option<str>,
+}
+
+@derive(Eq, Show)
+pub struct RecordSummary {
+    pub body_type: str,
+    pub last_updated: str,
+    pub attributes: Vec<str>,
+    pub highest_values: Vec<f64>,
+}
+
+pub fn parse_gec_pois(body: str) -> Vec<GecPoi> fails { std.json.Bad } {
+    std.json.decode<Vec<GecPoi>>(body)?
+}
+
+pub fn strip_tags(html: str) -> str {
+    let out = ""
+    let in_tag = false
+    let i: u64 = 0
+    while i < html.len() {
+        let c = html.byte(i)
+        if c == '<' { in_tag = true }
+        else if c == '>' { in_tag = false }
+        else if !in_tag { out.push_byte(c) }
+        i += 1
+    }
+    decode_entities_safe(out)
+}
+
+pub fn decode_entities_safe(s: str) -> str {
+    html.decode_entities(s.replace("&nbsp;", " ").replace("&#8209;", "-"))
+}
+
+pub fn find_after(text: str, label: str) -> Option<str> {
+    let at = text.find(label) ?? return .None
+    let start = at + label.len()
+    if start >= text.len() { return .None }
+    .Some(text[start..].trim())
+}
+
+pub fn parse_leading_number(text: str) -> f64 {
+    let cleaned = text.replace(",", "")
+    let buf = ""
+    let i: u64 = 0
+    while i < cleaned.len() {
+        let c = cleaned.byte(i)
+        if (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E' {
+            buf.push_byte(c)
+        } else if !buf.is_empty() {
+            break
+        }
+        i += 1
+    }
+    std.num.parse_f64(buf) ?? 0.0
+}
+
+pub fn scan_records_html(html: str) -> RecordSummary {
+    let text = strip_tags(html)
+    let body_type = if text.contains("Earth") { "Earth-like world" } else { "Unknown" }
+    let last = if text.contains("Last update:") {
+        "present"
+    } else {
+        ""
+    }
+    let attributes: Vec<str> = []
+    let highest_values: Vec<f64> = []
+    if text.contains("Axial Tilt") {
+        attributes.push("Axial Tilt")
+        if find_after(text, "Highest:") is .Some(rest) {
+            highest_values.push(parse_leading_number(rest))
+        }
+    }
+    if text.contains("Distance From Arrival") {
+        attributes.push("Distance From Arrival")
+    }
+    RecordSummary { body_type, last_updated: last, attributes, highest_values }
+}
+
+pub fn records_url(slug: str) -> str {
+    "https://edastro.com/records/${slug}.html"
+}

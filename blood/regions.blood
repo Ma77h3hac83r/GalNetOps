@@ -1,0 +1,38 @@
+namespace galnetops
+
+@derive(std.Json)
+struct RegionMapFile {
+    regions: Vec<Option<str>>,
+    regionmap: Vec<Vec<Vec<i64>>>,
+}
+
+@derive(Eq, Show)
+pub struct GalacticRegion {
+    pub id: i64,
+    pub name: Option<str>,
+}
+
+pub fn load_region_map(path: str) -> RegionMapFile needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<RegionMapFile>(std.sys.Fs.read_text(path)?)?
+}
+
+pub fn find_galactic_region(map: RegionMapFile, x: f64, z: f64) -> Option<GalacticRegion> {
+    let x0 = -49985.0
+    let z0 = -24105.0
+    let px = ((x - x0) * 83.0 / 4096.0).to_i64()
+    let pz = ((z - z0) * 83.0 / 4096.0).to_i64()
+    if px < 0 || pz < 0 { return .None }
+    let row = map.regionmap.get_cloned(pz.to_u64()) ?? return .None
+    let rx: i64 = 0
+    let pv: i64 = 0
+    for cell in row {
+        let rl = cell.get_cloned(0) ?? 0
+        if px < rx + rl {
+            pv = cell.get_cloned(1) ?? 0
+            break
+        }
+        rx += rl
+    }
+    if pv == 0 { return .Some(GalacticRegion { id: 0, name: .None }) }
+    .Some(GalacticRegion { id: pv, name: map.regions.get_cloned(pv.to_u64()) ?? .None })
+}

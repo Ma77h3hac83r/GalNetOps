@@ -1,0 +1,121 @@
+namespace galnetops
+
+pub fn ascii_lower(s: str) -> str {
+    std.text.ascii_lower_str(s)
+}
+
+pub fn collapse_key(s: str) -> str {
+    let lower = ascii_lower(s.trim())
+    let spaced = lower.replace("-", "_")
+    spaced.replace(" ", "_")
+}
+
+pub fn normalize_planet_class(input: str) -> str {
+    if input.trim().is_empty() { return "" }
+    let trimmed = input.trim()
+    let stripped = if ascii_lower(trimmed).starts_with("sudarsky ") {
+        trimmed[9..].clone()
+    } else {
+        trimmed.clone()
+    }
+    let key = ascii_lower(stripped.trim())
+    match key {
+        "metal rich body" => "metal_rich_body",
+        "high metal content world" => "high_metal_content_world",
+        "high metal content body" => "high_metal_content_world",
+        "rocky body" => "rocky_body",
+        "rocky ice body" => "rocky_ice_body",
+        "icy body" => "icy_body",
+        "rocky ice world" => "rocky_ice_world",
+        "earthlike body" => "earth_like_world",
+        "earth-like world" => "earth_like_world",
+        "earth like world" => "earth_like_world",
+        "ammonia world" => "ammonia_world",
+        "water world" => "water_world",
+        "water giant" => "water_giant",
+        "water giant with life" => "water_giant_with_life",
+        "gas giant with water based life" => "gas_giant_with_water_based_life",
+        "gas giant with water-based life" => "gas_giant_with_water_based_life",
+        "gas giant with ammonia based life" => "gas_giant_with_ammonia_based_life",
+        "gas giant with ammonia-based life" => "gas_giant_with_ammonia_based_life",
+        "class i gas giant" => "class_i_gas_giant",
+        "class ii gas giant" => "class_ii_gas_giant",
+        "class iii gas giant" => "class_iii_gas_giant",
+        "class iv gas giant" => "class_iv_gas_giant",
+        "class v gas giant" => "class_v_gas_giant",
+        "helium rich gas giant" => "helium_rich_gas_giant",
+        "helium gas giant" => "helium_gas_giant",
+        other => collapse_key(other),
+    }
+}
+
+pub fn normalize_star_type(input: str) -> str {
+    if input.trim().is_empty() { return "" }
+    let key = ascii_lower(input.trim())
+    match key {
+        "o (blue-white) star" => "o",
+        "b (blue-white) star" => "b",
+        "a (blue-white) star" => "a",
+        "f (white) star" => "f",
+        "g (white-yellow) star" => "g",
+        "k (yellow-orange) star" => "k",
+        "m (red dwarf) star" => "m",
+        "l (brown dwarf) star" => "l",
+        "t (brown dwarf) star" => "t",
+        "y (brown dwarf) star" => "y",
+        "t tauri star" => "tts",
+        "herbig ae/be star" => "aebe",
+        "wolf-rayet star" => "w",
+        "wolf-rayet wn star" => "wn",
+        "wolf-rayet wnc star" => "wnc",
+        "wolf-rayet wc star" => "wc",
+        "wolf-rayet wo star" => "wo",
+        "carbon star" => "cs",
+        "s-type star" => "s",
+        "white dwarf" => "d",
+        "neutron star" => "n",
+        "black hole" => "h",
+        "supermassive black hole" => "supermassive_black_hole",
+        "o" => "o",
+        "b" => "b",
+        "a" => "a",
+        "f" => "f",
+        "g" => "g",
+        "k" => "k",
+        "m" => "m",
+        "l" => "l",
+        "t" => "t",
+        "y" => "y",
+        other => {
+            if other.contains("neutron") { "n" }
+            else if other.contains("white dwarf") { "d" }
+            else if other.contains("wolf-rayet") || other.contains("wolf rayet") { "w" }
+            else if other.contains("black hole") {
+                if other.contains("supermassive") { "supermassive_black_hole" } else { "h" }
+            } else if other.contains("t tauri") { "tts" }
+            else { collapse_key(other) }
+        },
+    }
+}
+
+pub fn normalize_species_name(input: str) -> str {
+    if input.trim().is_empty() { return "" }
+    let lower = ascii_lower(input.trim())
+    let spaced = lower.replace(" ", "_")
+    let out = ""
+    let i: u64 = 0
+    while i < spaced.len() {
+        let c = spaced.byte(i)
+        let ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'
+        if ok { out.push_byte(c) }
+        i += 1
+    }
+    out
+}
+
+pub fn determine_body_type(scan: Scan) -> str {
+    if scan.StarType is .Some(_) { return "Star" }
+    if scan.BodyName.contains(" Ring") { return "Ring" }
+    if scan.BodyName.contains("Belt") || scan.BodyName.contains("Cluster") { return "Belt" }
+    "Planet"
+}

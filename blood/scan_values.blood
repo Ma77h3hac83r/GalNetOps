@@ -1,0 +1,110 @@
+namespace galnetops
+
+pub fn round_cr(n: f64) -> i64 {
+    (n + 0.5).to_i64()
+}
+
+pub fn base_scan_value(sub_type: str) -> i64 {
+    let planet = normalize_planet_class(sub_type)
+    match planet {
+        "earth_like_world" => 270000,
+        "ammonia_world" => 143000,
+        "water_world" => 99000,
+        "metal_rich_body" => 31000,
+        "high_metal_content_world" => 14000,
+        "rocky_body" => 500,
+        "rocky_ice_body" => 500,
+        "icy_body" => 500,
+        "rocky_ice_world" => 500,
+        "class_i_gas_giant" => 3800,
+        "class_ii_gas_giant" => 28000,
+        "class_iii_gas_giant" => 900,
+        "class_iv_gas_giant" => 900,
+        "class_v_gas_giant" => 900,
+        "helium_rich_gas_giant" => 900,
+        "helium_gas_giant" => 900,
+        "water_giant" => 900,
+        "water_giant_with_life" => 900,
+        "gas_giant_with_water_based_life" => 900,
+        "gas_giant_with_ammonia_based_life" => 900,
+        _ => {
+            let star = normalize_star_type(sub_type)
+            match star {
+                "o" => 4170,
+                "b" => 3012,
+                "a" => 2950,
+                "f" => 2932,
+                "g" => 2923,
+                "k" => 2911,
+                "m" => 2887,
+                "l" => 2881,
+                "t" => 2881,
+                "y" => 2881,
+                "tts" => 2900,
+                "aebe" => 2900,
+                "w" => 2900,
+                "wn" => 2900,
+                "wnc" => 2900,
+                "wc" => 2900,
+                "wo" => 2900,
+                "cs" => 2900,
+                "s" => 2900,
+                "d" => 14000,
+                "n" => 22000,
+                "h" => 22000,
+                "supermassive_black_hole" => 22000,
+                _ => 500,
+            }
+        },
+    }
+}
+
+pub fn terraform_bonus(sub_type: str) -> i64 {
+    match normalize_planet_class(sub_type) {
+        "high_metal_content_world" => 149000,
+        "metal_rich_body" => 0,
+        "rocky_body" => 128500,
+        "water_world" => 169000,
+        _ => 0,
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub struct ScanValue {
+    pub base_value: i64,
+    pub terraform_bonus: i64,
+    pub subtotal: i64,
+    pub final_value: i64,
+}
+
+pub fn calculate_scan_value(sub_type: str, terraformable: bool, was_discovered: bool, was_mapped: bool, is_mapped: bool) -> ScanValue {
+    let base = base_scan_value(sub_type)
+    let bonus = if terraformable { terraform_bonus(sub_type) } else { 0 }
+    let subtotal = base + bonus
+    let discovery = if was_discovered { 1.0 } else { 1.5 }
+    let mapping = if is_mapped {
+        if was_mapped { 3.33 } else { 3.33 * 1.5 }
+    } else {
+        1.0
+    }
+    ScanValue {
+        base_value: base,
+        terraform_bonus: bonus,
+        subtotal,
+        final_value: round_cr(subtotal.to_f64() * discovery * mapping),
+    }
+}
+
+pub fn estimate_fss_value(sub_type: str, terraformable: bool, body_type: str) -> i64 {
+    if body_type == "Belt" || body_type == "Ring" { return 0 }
+    let bonus = if terraformable { terraform_bonus(sub_type) } else { 0 }
+    round_cr((base_scan_value(sub_type) + bonus).to_f64() * 1.5)
+}
+
+pub fn estimate_dss_value(sub_type: str, terraformable: bool, body_type: str) -> i64 {
+    if body_type == "Belt" || body_type == "Ring" { return 0 }
+    let bonus = if terraformable { terraform_bonus(sub_type) } else { 0 }
+    let subtotal = (base_scan_value(sub_type) + bonus).to_f64()
+    if body_type == "Star" { return round_cr(subtotal * 1.5) }
+    round_cr(subtotal * 1.5 * 3.33 * 1.5)
+}

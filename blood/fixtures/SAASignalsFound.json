@@ -1,0 +1,1 @@
+{ "timestamp":"2026-12-01T18:11:00Z", "event":"SAASignalsFound", "BodyName":"Earth", "BodyID":3, "SystemAddress":10477373803, "Signals":[{"Type":"$SAA_SignalType_Biological;","Count":2}], "Genuses":[{"Genus":"$Codex_Ent_Bacterial_Genus_Name;","Genus_Localised":"Bacterium"}] }

@@ -1,0 +1,53 @@
+namespace galnetops
+
+pub fn windows_journal_candidates(home: str) -> Vec<str> {
+    [
+        std.path.join(home, "Saved Games/Frontier Developments/Elite Dangerous"),
+        "D:/Saved Games/Frontier Developments/Elite Dangerous",
+        "E:/Saved Games/Frontier Developments/Elite Dangerous",
+    ]
+}
+
+pub fn linux_journal_candidates(home: str) -> Vec<str> {
+    [
+        std.path.join(home, ".steam/steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, ".local/share/Steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, ".var/app/com.valvesoftware.Steam/.steam/steam/steamapps/compatdata/359320/pfx/drive_c/users/steamuser/Saved Games/Frontier Developments/Elite Dangerous"),
+    ]
+}
+
+pub fn macos_journal_candidates(home: str) -> Vec<str> {
+    [
+        std.path.join(home, "Library/Application Support/CrossOver/Bottles/Elite Dangerous/drive_c/users/crossover/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, "Library/Application Support/Whisky/Bottles/Elite Dangerous/drive_c/users/crossover/Saved Games/Frontier Developments/Elite Dangerous"),
+        std.path.join(home, "Saved Games/Frontier Developments/Elite Dangerous"),
+    ]
+}
+
+pub fn journal_candidates(os_name: str, home: str) -> Vec<str> {
+    match os_name {
+        "windows" => windows_journal_candidates(home),
+        "macos" => macos_journal_candidates(home),
+        _ => linux_journal_candidates(home),
+    }
+}
+
+pub fn folder_has_journals(path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(path)? { return false }
+    let entries = std.sys.Fs.list(path)?
+    for e in entries {
+        if is_journal_name(e.name) { return true }
+    }
+    false
+}
+
+pub fn detect_journal_path(os_name: str, home: str, override_path: Option<str>) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if override_path is .Some(p) {
+        if folder_has_journals(p)? { return .Some(p.clone()) }
+        return .None
+    }
+    for cand in journal_candidates(os_name, home) {
+        if folder_has_journals(cand)? { return .Some(cand.clone()) }
+    }
+    .None
+}

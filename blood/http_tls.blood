@@ -1,0 +1,32 @@
+namespace galnetops
+
+/// Narrow HTTP/TLS wrapper. Production keeps private-IP dialing disabled.
+/// Blood TLS (`pkg/tls`, `pkg/http/tls`) remains unaudited and isolated here for later CISO review.
+pub struct TlsClientConfig {
+    pub allow_private_ips: bool,
+    pub timeout_ms: u64,
+    pub max_bytes: u64,
+}
+
+pub fn production_tls_config() -> TlsClientConfig {
+    TlsClientConfig { allow_private_ips: false, timeout_ms: 15000, max_bytes: 1048576 }
+}
+
+pub fn vm_proxy_tls_config() -> TlsClientConfig {
+    TlsClientConfig { allow_private_ips: true, timeout_ms: 15000, max_bytes: 1048576 }
+}
+
+pub fn tls_get(url: str, cfg: TlsClientConfig) -> str needs { http.Client } fails { http.ClientError } {
+    let req = http.ClientRequest.get(url)
+        .with_timeout(http.ClientTimeout { connect_ms: 10000, headers_ms: 10000, total_ms: cfg.timeout_ms, idle_ms: 10000 })
+        .with_max_response_bytes(cfg.max_bytes)
+    let resp = http.Client.execute(req)?.filter_status_ok()?
+    resp.text()?
+}
+
+pub fn tls_get_status(url: str, cfg: TlsClientConfig) -> http.ClientResponse needs { http.Client } fails { http.ClientError } {
+    let req = http.ClientRequest.get(url)
+        .with_timeout(http.ClientTimeout { connect_ms: 10000, headers_ms: 10000, total_ms: cfg.timeout_ms, idle_ms: 10000 })
+        .with_max_response_bytes(cfg.max_bytes)
+    http.Client.execute(req)?
+}

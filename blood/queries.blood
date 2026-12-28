@@ -1,0 +1,66 @@
+namespace galnetops
+
+@derive(sql.Row, Eq, Show)
+pub struct StatsRow {
+    pub total_systems: i64,
+    pub total_bodies: i64,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct RouteRow {
+    pub timestamp: str,
+    pub name: str,
+    pub jump_distance: Option<f64>,
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct CodexRow {
+    pub entry_id: i64,
+    pub name: str,
+    pub category: str,
+    pub r#region: str,
+}
+
+pub fn current_system() -> Option<SystemRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems ORDER BY last_visited DESC LIMIT 1".query_opt<SystemRow>()?
+}
+
+pub fn system_bodies(system_id: i64) -> Vec<BodyRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT id, system_id, body_id, name, body_type, sub_type, mapped_by_me FROM bodies WHERE system_id = $system_id ORDER BY body_id".query_as<BodyRow>()?
+}
+
+pub fn search_systems(query: str) -> Vec<SystemRow> needs { sql.Db } fails { sql.Error } {
+    let like = "%${query}%"
+    sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE name LIKE $like ORDER BY last_visited DESC LIMIT 10".query_as<SystemRow>()?
+}
+
+pub fn route_history(limit: i64) -> Vec<RouteRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT route_history.timestamp as timestamp, systems.name as name, route_history.jump_distance as jump_distance FROM route_history JOIN systems ON systems.id = route_history.system_id ORDER BY route_history.timestamp DESC LIMIT $limit".query_as<RouteRow>()?
+}
+
+pub fn statistics() -> StatsRow needs { sql.Db } fails { sql.Error } {
+    let systems = sql"SELECT COUNT(*) FROM systems".scalar<i64>()?
+    let bodies = sql"SELECT COUNT(*) FROM bodies".scalar<i64>()?
+    StatsRow { total_systems: systems, total_bodies: bodies }
+}
+
+pub fn codex_entries() -> Vec<CodexRow> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT entry_id, name, category, region FROM codex_entries ORDER BY timestamp DESC".query_as<CodexRow>()?
+}
+
+pub fn get_setting(key: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT value FROM settings WHERE key = $key".scalar_opt<str>()?
+}
+
+pub fn backup_database(src: str, dest: str) needs { std.sys.Fs, sql.Db, sql.sqlite.Sqlite } fails { std.sys.IoError, sql.Error } {
+    let _ = sql.sqlite.Sqlite.wal_checkpoint()?
+    let _ = std.sys.Fs.copy_file(src, dest)?
+}
+
+pub fn validate_import(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, sql.Error } {
+    if !std.sys.Fs.exists(path)? { return false }
+    provide { sql.sqlite.Open(path, .{}) } {
+        let tables = sql"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('systems','bodies','settings')".scalar<i64>()?
+        tables == 3
+    }
+}

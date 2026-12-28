@@ -1,0 +1,65 @@
+namespace galnetops
+
+pub const EDSM_RATE_LIMIT_MS: u64 = 1000
+pub const EDSM_MAX_RETRIES: u64 = 3
+pub const EDSM_MEMORY_TTL_MS: u64 = 300000
+
+pub struct EdsmClient {
+    pub last_request_ms: u64,
+    pub memory: Map<str, str>,
+    pub memory_at: Map<str, u64>,
+    pub spoiler_free: bool,
+}
+
+pub fn EdsmClient.new(spoiler_free: bool) -> EdsmClient {
+    EdsmClient { last_request_ms: 0, memory: Map.new(), memory_at: Map.new(), spoiler_free }
+}
+
+pub fn retryable_status(status: u16) -> bool {
+    status == 429 || status == 502 || status == 503 || status == 504
+}
+
+pub fn rate_limit_wait_ms(last_ms: u64, now_ms: u64) -> u64 {
+    if last_ms == 0 { return 0 }
+    let elapsed = if now_ms >= last_ms { now_ms - last_ms } else { 0 }
+    if elapsed >= EDSM_RATE_LIMIT_MS { 0 } else { EDSM_RATE_LIMIT_MS - elapsed }
+}
+
+pub fn memory_fresh(stored_at: u64, now_ms: u64) -> bool {
+    now_ms >= stored_at && (now_ms - stored_at) < EDSM_MEMORY_TTL_MS
+}
+
+pub fn cache_put(mut c: EdsmClient, key: str, body: str, now_ms: u64) {
+    c.memory.insert(key.clone(), body.clone())
+    c.memory_at.insert(key.clone(), now_ms)
+}
+
+pub fn cache_get(c: EdsmClient, key: str, now_ms: u64) -> Option<str> {
+    let at = c.memory_at.lookup(key) ?? return .None
+    if !memory_fresh(at, now_ms) { return .None }
+    c.memory.lookup(key)
+}
+
+pub fn edsm_system_url(name: str) -> str {
+    "https://www.edsm.net/api-v1/system?systemName=${name}&showId=1&showCoordinates=1&showInformation=1&showPrimaryStar=1"
+}
+
+pub fn edsm_bodies_url(name: str) -> str {
+    "https://www.edsm.net/api-system-v1/bodies?systemName=${name}"
+}
+
+pub fn fetch_with_retry(url: str, cfg: TlsClientConfig) -> Option<str> needs { http.Client, std.sys.Clock } fails { http.ClientError } {
+    let attempt: u64 = 1
+    while attempt <= EDSM_MAX_RETRIES {
+        let resp = tls_get_status(url, cfg)?
+        if resp.status >= 200 && resp.status <= 299 {
+            return .Some(resp.text()?)
+        }
+        if !retryable_status(resp.status) { return .None }
+        if attempt < EDSM_MAX_RETRIES {
+            std.time.sleep(std.time.millis((2000 * attempt).to_i64()))
+        }
+        attempt += 1
+    }
+    .None
+}
