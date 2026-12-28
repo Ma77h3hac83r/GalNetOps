@@ -567,7 +567,7 @@ pub fn estimate_possible_genera(catalog: SpeciesCatalog, params: EstimatorParams
 }
 
 pub fn estimate_genera(body: BodyBioInput) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    let catalog = load_exobiology_species("data/exobiology_species.json")?
+    let catalog = load_exobiology_species(data_path("exobiology_species.json")?)?
     let params = EstimatorParams {
         atmosphere: body.atmosphere.clone(),
         temp_k: body.temperature,

@@ -1,0 +1,21 @@
+namespace galnetops
+
+/// Parse completed journal lines and ingest each valid event into SQLite.
+/// Malformed lines are skipped so one bad line cannot abort the batch.
+pub fn ingest_journal_lines(lines: Vec<str>) -> i64 needs { sql.Db } fails { sql.Error } {
+    let n: i64 = 0
+    for line in lines {
+        let trimmed = line.trim()
+        if trimmed.is_empty() { continue }
+        let parsed = try parse_line(trimmed)
+        if parsed is .Ok(ev) {
+            ingest_events([ev])?
+            n += 1
+        }
+    }
+    n
+}
+
+pub fn ingest_journal_text(text: str) -> i64 needs { sql.Db } fails { sql.Error } {
+    ingest_journal_lines(text.lines())?
+}

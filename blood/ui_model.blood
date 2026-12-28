@@ -37,6 +37,7 @@ pub enum Msg {
     CancelClear,
     OpenSetup,
     CloseSetup,
+    JumpActive,
     Tick,
 }
 
@@ -54,12 +55,16 @@ pub struct UiState {
     pub system_name: str,
     pub region_name: str,
     pub system_id: i64,
+    pub active_system_id: i64,
+    pub active_system_name: str,
+    pub follow_active: bool,
     pub body_count: i64,
     pub system_value: i64,
     pub search: str,
     pub search_hits: Vec<SystemRow>,
     pub bodies: Vec<BodyDetailRow>,
     pub selected_body: i64,
+    pub selected_body_id: i64,
     pub biologicals: Vec<BioRow>,
     pub predictions: Vec<str>,
     pub predict_min: i64,
@@ -91,6 +96,9 @@ pub struct UiState {
     pub db_path: str,
     pub watch_armed: bool,
     pub catalog_ready: bool,
+    pub live_session: bool,
+    pub journal_file: str,
+    pub tail: Tail,
 }
 
 pub fn tab_labels() -> [str; 6] {
@@ -145,12 +153,16 @@ pub fn UiState.blank(db_path: str) -> UiState {
         system_name: "",
         region_name: "",
         system_id: 0,
+        active_system_id: 0,
+        active_system_name: "",
+        follow_active: true,
         body_count: 0,
         system_value: 0,
         search: "",
         search_hits: [],
         bodies: [],
         selected_body: -1,
+        selected_body_id: 0,
         biologicals: [],
         predictions: [],
         predict_min: 0,
@@ -182,6 +194,9 @@ pub fn UiState.blank(db_path: str) -> UiState {
         db_path: db_path.clone(),
         watch_armed: false,
         catalog_ready: false,
+        live_session: false,
+        journal_file: "",
+        tail: Tail.open(""),
     }
 }
 
@@ -199,7 +214,8 @@ pub fn refresh_predictions(mut s: UiState) needs { std.sys.Fs } {
     s.predict_max = 0
     if s.selected_body < 0 { return }
     let body = s.bodies.get_cloned(s.selected_body.to_u64()) ?? return
-    let loaded: Option<SpeciesCatalog> = try load_exobiology_species("data/exobiology_species.json")
+    let catalog_path = try data_path("exobiology_species.json")
+    let loaded: Option<SpeciesCatalog> = if catalog_path is .Ok(path) { try load_exobiology_species(path) } else { .None }
     let .Some(catalog) = loaded else {
         s.status = "Exobiology data unavailable"
         return
@@ -252,8 +268,10 @@ pub fn load_ui_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Er
     s.edsm_enabled = setting_or("edsm_enabled", "1")? != "0"
     s.edsm_spoiler_free = setting_or("edsm_spoiler_free", "0")? == "1"
     s.waypoints = decode_waypoints(setting_or("route_waypoints", "[]")?)
-    if s.system_id == 0 {
-        if current_system()? is .Some(sys) { s.system_id = sys.id }
+    if current_system()? is .Some(sys) {
+        s.active_system_id = sys.id
+        s.active_system_name = sys.name.clone()
+        if s.system_id == 0 || s.follow_active { s.system_id = sys.id }
     }
     reload_system(mut s)?
     s.search_hits = if s.search.trim().is_empty() { [] } else { search_systems(s.search.clone())? }
@@ -304,17 +322,81 @@ pub fn reload_system(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Er
     let value: i64 = 0
     for b in s.bodies { value += b.scan_value }
     s.system_value = value
-    let loaded_map: Option<RegionMapFile> = try load_region_map("data/RegionMapData.json")
+    let map_path = try data_path("RegionMapData.json")
+    let loaded_map: Option<RegionMapFile> = if map_path is .Ok(path) { try load_region_map(path) } else { .None }
     s.region_name = ""
     if loaded_map is .Some(map) {
         if find_galactic_region(map, row.star_pos_x, row.star_pos_z) is .Some(found) {
             s.region_name = found.name ?? ""
         }
     }
-    if s.selected_body >= s.bodies.len().to_i64() { s.selected_body = -1 }
-    if s.selected_body < 0 && s.bodies.len() > 0 { s.selected_body = 0 }
+    restore_selected_body(mut s)
     reload_biologicals(mut s)?
     refresh_predictions(mut s)
+}
+
+fn restore_selected_body(mut s: UiState) {
+    if s.selected_body_id != 0 {
+        let i: u64 = 0
+        while i < s.bodies.len() {
+            if s.bodies[i].id == s.selected_body_id {
+                s.selected_body = i.to_i64()
+                return
+            }
+            i += 1
+        }
+    }
+    if s.selected_body >= s.bodies.len().to_i64() { s.selected_body = -1 }
+    if s.selected_body < 0 && s.bodies.len() > 0 { s.selected_body = 0 }
+    if s.selected_body >= 0 {
+        if s.bodies.get_cloned(s.selected_body.to_u64()) is .Some(body) {
+            s.selected_body_id = body.id
+        }
+    } else {
+        s.selected_body_id = 0
+    }
+}
+
+pub fn refresh_live_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Error } {
+    let keep_tab = s.tab
+    let keep_search = s.search.clone()
+    let keep_history_query = s.history_query.clone()
+    let keep_history_session = s.history_session.clone()
+    let keep_codex = s.codex_filter.clone()
+    let keep_setup = s.setup_open
+    let keep_confirm = s.confirm_clear
+    let keep_status = s.status.clone()
+    let keep_system = s.system_id
+    let keep_follow = s.follow_active
+    let keep_selected = s.selected_body_id
+    let keep_theme = s.theme
+    load_ui_state(mut s)?
+    s.tab = keep_tab
+    s.search = keep_search
+    s.history_query = keep_history_query
+    s.history_session = keep_history_session
+    s.codex_filter = keep_codex
+    s.setup_open = keep_setup
+    s.confirm_clear = keep_confirm
+    s.status = keep_status
+    s.theme = keep_theme
+    s.follow_active = keep_follow
+    s.selected_body_id = keep_selected
+    if current_system()? is .Some(sys) {
+        s.active_system_id = sys.id
+        s.active_system_name = sys.name.clone()
+    }
+    if s.follow_active && s.active_system_id != 0 {
+        s.system_id = s.active_system_id
+    } else {
+        s.system_id = keep_system
+    }
+    s.search_hits = if s.search.trim().is_empty() { [] } else { search_systems(s.search.clone())? }
+    s.history = route_history_filtered(s.history_query.clone(), s.history_session.clone(), 500)?
+    s.history_list = make_vlist(s.history.len(), 32.0)
+    s.codex = codex_filtered(s.codex_filter.clone())?
+    s.codex_list = make_vlist(s.codex.len(), 32.0)
+    reload_system(mut s)?
 }
 
 pub fn reload_biologicals(mut s: UiState) needs { sql.Db } fails { sql.Error } {

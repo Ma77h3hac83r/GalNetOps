@@ -34,6 +34,10 @@ pub fn journal_candidates(os_name: str, home: str) -> Vec<str> {
 
 pub fn folder_has_journals(path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
     if !std.sys.Fs.exists(path)? { return false }
+    let st = std.sys.Fs.stat(path)?
+    if st.kind is .File {
+        return path.ends_with(".log")
+    }
     let entries = std.sys.Fs.list(path)?
     for e in entries {
         if is_journal_name(e.name) { return true }

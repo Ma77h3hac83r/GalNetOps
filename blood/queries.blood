@@ -65,6 +65,43 @@ pub fn validate_import(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fa
     }
 }
 
+pub fn db_sibling(db_path: str, name: str) -> str {
+    let parent = try std.path.parent(db_path)
+    match parent {
+        .Ok(dir) => {
+            if dir.is_empty() || dir == "." { name.clone() } else { std.path.join(dir, name) }
+        },
+        .Err(_) => name.clone(),
+    }
+}
+
+fn move_if_exists(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !std.sys.Fs.exists(from)? { return }
+    if std.sys.Fs.exists(to)? { std.sys.Fs.remove(to)? }
+    std.sys.Fs.rename(from, to)?
+}
+
+fn relocate_sqlite_file(from: str, to: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists(from)? {
+        if std.sys.Fs.exists(to)? { std.sys.Fs.remove(to)? }
+        std.sys.Fs.rename(from, to)?
+    }
+    move_if_exists("${from}-wal", "${to}-wal")?
+    move_if_exists("${from}-shm", "${to}-shm")?
+}
+
+/// If `galnetops-import.db` sits beside `db_path`, back up the live file and swap the import in.
+pub fn swap_imported_database(db_path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let import_path = db_sibling(db_path, "galnetops-import.db")
+    if !std.sys.Fs.exists(import_path)? { return false }
+    let bak = "${db_path}.bak"
+    if std.sys.Fs.exists(db_path)? {
+        relocate_sqlite_file(db_path, bak)?
+    }
+    relocate_sqlite_file(import_path, db_path)?
+    true
+}
+
 @derive(sql.Row, Eq, Show)
 pub struct BodyDetailRow {
     pub id: i64,
@@ -82,6 +119,7 @@ pub struct BodyDetailRow {
     pub terraformable: i64,
     pub was_discovered: i64,
     pub was_mapped: i64,
+    pub discovered_by_me: i64,
     pub mapped_by_me: i64,
     pub was_footfalled: i64,
     pub scan_type: Option<str>,
@@ -141,7 +179,7 @@ pub fn system_by_name(name: str) -> Option<SystemRow> needs { sql.Db } fails { s
 }
 
 pub fn body_details(system_id: i64) -> Vec<BodyDetailRow> needs { sql.Db } fails { sql.Error } {
-    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE system_id = $system_id ORDER BY body_id".query_as<BodyDetailRow>()?
+    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, discovered_by_me, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE system_id = $system_id ORDER BY body_id".query_as<BodyDetailRow>()?
 }
 
 pub fn body_biologicals(body_row_id: i64) -> Vec<BioRow> needs { sql.Db } fails { sql.Error } {
@@ -195,7 +233,7 @@ pub fn genus_counts() -> Vec<NameCountRow> needs { sql.Db } fails { sql.Error } 
 }
 
 pub fn rare_bodies() -> Vec<BodyDetailRow> needs { sql.Db } fails { sql.Error } {
-    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE terraformable = 1 OR bio_signals > 0 OR scan_value >= 100000 ORDER BY scan_value DESC LIMIT 12".query_as<BodyDetailRow>()?
+    sql"SELECT id, body_id, name, body_type, sub_type, distance_ls, mass, gravity, temperature, atmosphere_type, volcanism, landable, terraformable, was_discovered, was_mapped, discovered_by_me, mapped_by_me, was_footfalled, scan_type, scan_value, bio_signals, geo_signals, parent_id FROM bodies WHERE terraformable = 1 OR bio_signals > 0 OR scan_value >= 100000 ORDER BY scan_value DESC LIMIT 12".query_as<BodyDetailRow>()?
 }
 
 pub fn clear_database() needs { sql.Db } fails { sql.Error } {

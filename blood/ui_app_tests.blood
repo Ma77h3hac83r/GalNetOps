@@ -8,7 +8,7 @@ fn scene_step(s: UiState) {
 
 fn seeded_state() -> UiState needs { std.sys.Fs, std.sys.Clock, sql.Db } fails { std.sys.IoError, std.Malformed, std.json.Bad, sql.Error } {
     apply_schema()?
-    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)?
+    let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl"))?)
     ingest_events(events)?
     put_setting("journal_path", "fixtures")?
     put_setting("theme", "dark")?
@@ -70,7 +70,7 @@ test "explorer selects a body and shows exobiology predictions" {
         assert s.selected_body == 0
         scene_step(s)
         // Earth is nitrogen / earthlike, so predictions may be empty; a rocky CO2 body is the live estimator case.
-        let catalog = load_exobiology_species("data/exobiology_species.json")?
+        let catalog = load_exobiology_species(data_path("exobiology_species.json")?)?
         let predicted = estimate_possible_genera(catalog, EstimatorParams {
             atmosphere: "CarbonDioxide",
             temp_k: 180.0,

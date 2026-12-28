@@ -3,7 +3,7 @@ namespace galnetops
 test "fresh sqlite schema inserts parsed fixtures and queries them" {
     provide { std.sys.Host, sql.sqlite.Memory } {
         apply_schema()?
-        let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?
+        let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)
         ingest_events(events)?
         put_edsm_cache("system:Sol", "system", "{\"name\":\"Sol\"}", "2026-12-02T00:00:00Z")?
 
@@ -43,7 +43,7 @@ test "file-backed sqlite database can be created from journals" {
         let path = dir.join("galnetops.db")?
         provide { sql.sqlite.Open(path, .{}) } {
             apply_schema()?
-            let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)?
+            let events = parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?)
             ingest_events(events)?
             let n = sql"SELECT count(*) FROM systems".scalar<i64>()?
             assert n == 1

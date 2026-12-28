@@ -20,11 +20,11 @@ struct IssueCase {
 }
 
 fn load_catalog() -> SpeciesCatalog needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    load_exobiology_species("data/exobiology_species.json")?
+    load_exobiology_species(data_path("exobiology_species.json")?)?
 }
 
 fn load_issues() -> Vec<IssueCase> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
-    std.json.decode<Vec<IssueCase>>(std.sys.Fs.read_text("fixtures/exobio_issues.json")?)?
+    std.json.decode<Vec<IssueCase>>(std.sys.Fs.read_text(fixture_path("exobio_issues.json")?)?)?
 }
 
 fn params_for(issue: IssueCase) -> EstimatorParams {
