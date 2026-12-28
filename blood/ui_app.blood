@@ -89,12 +89,56 @@ fn poll_journal(mut s: UiState) needs { sql.Db, std.sys.Fs } {
     }
 }
 
-fn load_pois(mut s: UiState) needs { std.sys.Fs } {
-    let fixture = try fixture_path("gec_combined_sample.json")
-    let text: Option<str> = if fixture is .Ok(path) { try std.sys.Fs.read_text(path) } else { .None }
-    if text is .Some(body) {
-        let parsed: Option<Vec<GecPoi>> = try parse_gec_pois(body)
-        if parsed is .Some(pois) { s.pois = pois }
+fn load_pois(mut s: UiState) needs { std.sys.Fs, sql.Db } {
+    let cached = try get_edastro_cache_any("gec-combined")
+    if cached is .Ok(.Some(body)) {
+        let parsed = try parse_gec_pois(body)
+        if parsed is .Ok(pois) {
+            s.pois = pois
+            s.edastro_status = "cached"
+            return
+        }
+    }
+    s.pois = load_local_gec_pois()
+    s.edastro_status = "offline"
+}
+
+fn sync_nav_route(mut s: UiState) needs { std.sys.Fs, sql.Db } {
+    if s.journal_path.trim().is_empty() { return }
+    let loaded: Option<Option<NavRoute>> = try load_nav_route_file(s.journal_path.clone())
+    if loaded is .Some(.Some(route)) {
+        s.nav_hops = nav_hops_from_route(route)
+        refresh_route_metrics(mut s)
+    } else if loaded is .Some(.None) {
+        if s.nav_hops.len() > 0 {
+            s.nav_hops = []
+            refresh_route_metrics(mut s)
+        }
+    }
+}
+
+fn refresh_edsm_state(mut s: UiState, force: bool) needs { sql.Db, http.Client, std.sys.Clock } {
+    if s.system_name.trim().is_empty() {
+        s.edsm_status = if s.edsm_enabled { "idle" } else { "disabled" }
+        return
+    }
+    let visited = s.system_id != 0
+    let now = std.sys.Clock.now()
+    let hit = lookup_edsm(s.system_name.clone(), s.edsm_enabled, s.edsm_spoiler_free, visited, force, now, mut s.edsm_last_ms)
+    s.edsm_last_ms = now
+    apply_edsm_lookup(mut s, hit)
+}
+
+fn refresh_edastro_state(mut s: UiState, force: bool) needs { sql.Db, std.sys.Fs, http.Client, std.sys.Clock } {
+    let now = std.sys.Clock.now()
+    let loaded = load_edastro_pois(now, force)
+    s.pois = loaded.0
+    s.edastro_status = loaded.1
+    let records = refresh_edastro_records(now, force)
+    if records.0.highest_values.len() > 0 {
+        s.records_label = "ELW tilt ${records.0.highest_values[0]}"
+    } else if records.1 != "offline" {
+        s.records_label = "Records ${records.1}"
     }
 }
 
@@ -107,6 +151,7 @@ pub fn boot_state(db_path: str) -> UiState needs { sql.Db, std.sys.Fs, std.sys.E
     if !s.journal_path.trim().is_empty() { run_backfill(mut s) }
     let _ = with_db_refresh(mut s)
     arm_journal_tail(mut s, true)
+    sync_nav_route(mut s)
     s.live_session = true
     s.follow_active = true
     s.setup_open = s.journal_path.trim().is_empty()
@@ -117,7 +162,7 @@ fn persist_waypoints(s: UiState) needs { sql.Db } {
     save_setting(s, "route_waypoints", encode_waypoints(s.waypoints.clone()))
 }
 
-pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db, std.sys.Fs, std.sys.Clock, std.sys.Env, sql.sqlite.Sqlite } {
+pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db, std.sys.Fs, std.sys.Clock, std.sys.Env, sql.sqlite.Sqlite, http.Client } {
     let tick = msg is .Tick
     match msg {
         .Pick(i) => s.tab = i,
@@ -139,6 +184,7 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             s.selected_body = -1
             s.selected_body_id = 0
             let _ = with_db_refresh(mut s)
+            refresh_edsm_state(mut s, false)
         },
         .JumpActive => {
             s.follow_active = true
@@ -146,6 +192,7 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             s.selected_body = -1
             s.selected_body_id = 0
             let _ = with_db_refresh(mut s)
+            refresh_edsm_state(mut s, false)
         },
         .SelectBody(ix) => {
             s.selected_body = ix
@@ -175,6 +222,7 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
                 s.waypoints.push(Waypoint { name: s.planner_name.clone(), category: s.planner_category.clone() })
                 s.planner_name = ""
                 persist_waypoints(s)
+                refresh_route_metrics(mut s)
             }
         },
         .MoveWaypoint(code) => move_waypoint(mut s, code),
@@ -188,17 +236,20 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
                 }
                 s.waypoints = next
                 persist_waypoints(s)
+                refresh_route_metrics(mut s)
             }
         },
         .ClearWaypoints => {
             s.waypoints = []
             persist_waypoints(s)
+            refresh_route_metrics(mut s)
         },
         .AddPoi(ix) => {
             if ix < s.pois.len() {
                 let poi = s.pois[ix].clone()
                 s.waypoints.push(Waypoint { name: poi.galMapSearch.clone(), category: poi.r#type ?? "POI" })
                 persist_waypoints(s)
+                refresh_route_metrics(mut s)
             }
         },
         .CodexFilter(name) => {
@@ -225,6 +276,14 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
         .ToggleEdsm => {
             s.edsm_enabled = !s.edsm_enabled
             save_setting(s, "edsm_enabled", if s.edsm_enabled { "1" } else { "0" })
+            refresh_edsm_state(mut s, false)
+        },
+        .RefreshEdsm => refresh_edsm_state(mut s, true),
+        .RefreshEdastro => refresh_edastro_state(mut s, true),
+        .JumpRange(text) => {
+            s.jump_range = std.num.parse_f64(text) ?? DEFAULT_JUMP_RANGE_LY
+            save_setting(s, "jump_range", "${s.jump_range}")
+            refresh_route_metrics(mut s)
         },
         .ToggleSpoiler => {
             s.edsm_spoiler_free = !s.edsm_spoiler_free
@@ -258,7 +317,10 @@ pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db,
             save_setting(s, "journal_path", s.journal_path.clone())
             s.setup_open = false
         },
-        .Tick => poll_journal(mut s),
+        .Tick => {
+            poll_journal(mut s)
+            sync_nav_route(mut s)
+        },
     }
     if !s.watch_armed {
         s.watch_armed = true
@@ -279,6 +341,7 @@ fn move_waypoint(mut s: UiState, code: i64) needs { sql.Db } {
     s.waypoints[ix.to_u64()] = b
     s.waypoints[swap.to_u64()] = a
     persist_waypoints(s)
+    refresh_route_metrics(mut s)
 }
 
 fn reload_selected(mut s: UiState) needs { sql.Db } fails { sql.Error } {
@@ -301,17 +364,20 @@ fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
         .OpenSetup => s.setup_open = true,
         .CloseSetup => s.setup_open = false,
         .JumpActive => (),
+        .RefreshEdsm => (),
+        .RefreshEdastro => (),
+        .JumpRange(_) => (),
         _ => (),
     }
     let _ = cmds
 }
 
-pub fn launch_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env } {
+pub fn launch_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, http.Client } {
     let opened: Option<u8> = try run_ui()
     opened ?? 2
 }
 
-fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env } fails { sql.Error } {
+fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, http.Client } fails { sql.Error } {
     let swapped = try swap_imported_database("galnetops.db")
     let _ = swapped
     provide { sql.sqlite.Open("galnetops.db", .{}) } {

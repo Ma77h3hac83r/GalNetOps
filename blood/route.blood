@@ -1,0 +1,63 @@
+namespace galnetops
+
+pub const DEFAULT_JUMP_RANGE_LY: f64 = 50.0
+
+pub fn distance_ly(x1: f64, y1: f64, z1: f64, x2: f64, y2: f64, z2: f64) -> f64 {
+    let dx = x2 - x1
+    let dy = y2 - y1
+    let dz = z2 - z1
+    std.f64.sqrt(dx * dx + dy * dy + dz * dz)
+}
+
+pub fn hop_distance(a: NavHop, b: NavHop) -> f64 {
+    distance_ly(
+        star_pos_or_zero(a.StarPos.clone(), 0),
+        star_pos_or_zero(a.StarPos.clone(), 1),
+        star_pos_or_zero(a.StarPos.clone(), 2),
+        star_pos_or_zero(b.StarPos.clone(), 0),
+        star_pos_or_zero(b.StarPos.clone(), 1),
+        star_pos_or_zero(b.StarPos.clone(), 2),
+    )
+}
+
+pub fn route_distance_hops(hops: Vec<NavHop>) -> f64 {
+    if hops.len() < 2 { return 0.0 }
+    let total = 0.0
+    let i: u64 = 1
+    while i < hops.len() {
+        total += hop_distance(hops[i - 1], hops[i])
+        i += 1
+    }
+    total
+}
+
+pub fn estimate_jump_count(distance: f64, jump_range: f64) -> i64 {
+    if distance <= 0.0 { return 0 }
+    let range = if jump_range <= 0.0 { DEFAULT_JUMP_RANGE_LY } else { jump_range }
+    let raw = distance / range
+    let whole = raw.to_i64()
+    if raw > whole.to_f64() { whole + 1 } else { whole }
+}
+
+pub fn waypoint_coords(name: str) -> Option<SystemRow> needs { sql.Db } fails { sql.Error } {
+    system_by_name(name)?
+}
+
+pub fn route_distance_waypoints(waypoints: Vec<Waypoint>) -> f64 needs { sql.Db } fails { sql.Error } {
+    if waypoints.len() < 2 { return 0.0 }
+    let total = 0.0
+    let i: u64 = 1
+    while i < waypoints.len() {
+        let a = waypoint_coords(waypoints[i - 1].name.clone())?
+        let b = waypoint_coords(waypoints[i].name.clone())?
+        if a is .Some(sa) && b is .Some(sb) {
+            total += distance_ly(sa.star_pos_x, sa.star_pos_y, sa.star_pos_z, sb.star_pos_x, sb.star_pos_y, sb.star_pos_z)
+        }
+        i += 1
+    }
+    total
+}
+
+pub fn nav_hops_from_route(route: NavRoute) -> Vec<NavHop> {
+    route.Route.clone() ?? []
+}

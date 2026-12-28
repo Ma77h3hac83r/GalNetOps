@@ -7,8 +7,8 @@ test "fresh sqlite schema inserts parsed fixtures and queries them" {
         ingest_events(events)?
         put_edsm_cache("system:Sol", "system", "{\"name\":\"Sol\"}", "2026-12-02T00:00:00Z")?
 
-        let tables = sql"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('systems','bodies','biologicals','route_history','codex_entries','settings','edsm_cache')".scalar<i64>()?
-        assert tables == 7
+        let tables = sql"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('systems','bodies','biologicals','route_history','codex_entries','settings','edsm_cache','edastro_cache')".scalar<i64>()?
+        assert tables == 8
 
         let sys = sql"SELECT id, system_address, name, star_pos_x, star_pos_y, star_pos_z, body_count FROM systems WHERE name = ${"Sol"}".query_one<SystemRow>()?
         assert sys.system_address == 10477373803

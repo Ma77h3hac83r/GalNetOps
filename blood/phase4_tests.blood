@@ -48,7 +48,7 @@ fn live_scan_line() -> str {
 }
 
 test "live journal tick updates explorer history stats and predictions" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         apply_schema()?
         let dir = std.r#test.TempDir.with_prefix("galnetops-live")?
         defer std.r#test.TempDir.close_quiet(move dir)
@@ -107,7 +107,7 @@ fn scene_step_live(s: UiState) {
 }
 
 test "explorer search keeps viewed system across live jump until Active" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         apply_schema()?
         ingest_events(parse_journal(std.sys.Fs.read_text(fixture_path("sample.journal.jsonl")?)?))?
         let s = UiState.blank("memory")

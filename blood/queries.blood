@@ -244,6 +244,7 @@ DELETE FROM route_history;
 DELETE FROM systems;
 DELETE FROM codex_entries;
 DELETE FROM edsm_cache;
+DELETE FROM edastro_cache;
 DELETE FROM settings WHERE key NOT IN ('theme', 'journal_path', 'edsm_enabled', 'edsm_spoiler_free');
 """)?
 }

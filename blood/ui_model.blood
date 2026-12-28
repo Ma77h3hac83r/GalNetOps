@@ -38,6 +38,9 @@ pub enum Msg {
     OpenSetup,
     CloseSetup,
     JumpActive,
+    RefreshEdsm,
+    RefreshEdastro,
+    JumpRange(str),
     Tick,
 }
 
@@ -76,7 +79,19 @@ pub struct UiState {
     pub planner_name: str,
     pub planner_category: str,
     pub waypoints: Vec<Waypoint>,
+    pub nav_hops: Vec<NavHop>,
+    pub route_distance_ly: f64,
+    pub route_jumps: i64,
+    pub jump_range: f64,
     pub pois: Vec<GecPoi>,
+    pub edsm_status: str,
+    pub edsm_body_count: i64,
+    pub edsm_value: i64,
+    pub edsm_mapped_value: i64,
+    pub edsm_allegiance: str,
+    pub edastro_status: str,
+    pub records_label: str,
+    pub edsm_last_ms: u64,
     pub stats: UiStats,
     pub ranks: Vec<str>,
     pub rare: Vec<str>,
@@ -174,7 +189,19 @@ pub fn UiState.blank(db_path: str) -> UiState {
         planner_name: "",
         planner_category: "Custom",
         waypoints: [],
+        nav_hops: [],
+        route_distance_ly: 0.0,
+        route_jumps: 0,
+        jump_range: DEFAULT_JUMP_RANGE_LY,
         pois: [],
+        edsm_status: "idle",
+        edsm_body_count: 0,
+        edsm_value: 0,
+        edsm_mapped_value: 0,
+        edsm_allegiance: "",
+        edastro_status: "offline",
+        records_label: "",
+        edsm_last_ms: 0,
         stats: empty_stats(),
         ranks: [],
         rare: [],
@@ -267,7 +294,9 @@ pub fn load_ui_state(mut s: UiState) needs { sql.Db, std.sys.Fs } fails { sql.Er
     s.commander = setting_or("commander", "")?
     s.edsm_enabled = setting_or("edsm_enabled", "1")? != "0"
     s.edsm_spoiler_free = setting_or("edsm_spoiler_free", "0")? == "1"
+    s.jump_range = std.num.parse_f64(setting_or("jump_range", "50")?) ?? DEFAULT_JUMP_RANGE_LY
     s.waypoints = decode_waypoints(setting_or("route_waypoints", "[]")?)
+    refresh_route_metrics(mut s)
     if current_system()? is .Some(sys) {
         s.active_system_id = sys.id
         s.active_system_name = sys.name.clone()
@@ -404,6 +433,23 @@ pub fn reload_biologicals(mut s: UiState) needs { sql.Db } fails { sql.Error } {
     if s.selected_body < 0 { return }
     let body = s.bodies.get_cloned(s.selected_body.to_u64()) ?? return
     s.biologicals = body_biologicals(body.id)?
+}
+
+pub fn refresh_route_metrics(mut s: UiState) needs { sql.Db } {
+    let manual: Option<f64> = try route_distance_waypoints(s.waypoints.clone())
+    let nav = route_distance_hops(s.nav_hops.clone())
+    let manual_ly = manual ?? 0.0
+    s.route_distance_ly = if nav > 0.0 { nav } else { manual_ly }
+    s.route_jumps = estimate_jump_count(s.route_distance_ly, s.jump_range)
+}
+
+pub fn apply_edsm_lookup(mut s: UiState, hit: EdsmLookup) {
+    s.edsm_status = hit.status.clone()
+    s.edsm_body_count = hit.body_count
+    s.edsm_value = hit.estimated_value
+    s.edsm_mapped_value = hit.estimated_mapped
+    s.edsm_allegiance = hit.allegiance.clone()
+    if hit.body_count > 0 && s.body_count == 0 { s.body_count = hit.body_count }
 }
 
 pub fn encode_waypoints(items: Vec<Waypoint>) -> str {

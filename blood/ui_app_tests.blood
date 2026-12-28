@@ -43,7 +43,7 @@ test "headless shell draws setup wizard and six tabs" {
 }
 
 test "theme toggle and tab selection update state" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         apply_schema()?
         let s = UiState.blank("memory")
         s.setup_open = false
@@ -61,7 +61,7 @@ test "theme toggle and tab selection update state" {
 }
 
 test "explorer selects a body and shows exobiology predictions" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         let s = seeded_state()?
         assert s.system_name == "Sol"
         assert s.bodies.len() > 0
@@ -87,7 +87,7 @@ test "explorer selects a body and shows exobiology predictions" {
 }
 
 test "route history filter and export" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         let s = seeded_state()?
         let cmds = ui.Cmds.new<Msg>()
         on(mut s, .Pick(1), mut cmds)
@@ -105,7 +105,7 @@ test "route history filter and export" {
 }
 
 test "route planner waypoint crud" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         let s = UiState.blank("memory")
         apply_schema()?
         let cmds = ui.Cmds.new<Msg>()
@@ -127,7 +127,7 @@ test "route planner waypoint crud" {
 }
 
 test "statistics aggregates journal data" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         let s = seeded_state()?
         assert s.stats.systems >= 1
         assert s.stats.jumps >= 1
@@ -139,7 +139,7 @@ test "statistics aggregates journal data" {
 }
 
 test "codex category filter" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         let s = seeded_state()?
         assert s.codex.len() >= 1
         let cmds = ui.Cmds.new<Msg>()
@@ -153,7 +153,7 @@ test "codex category filter" {
 }
 
 test "settings persist theme journal path and edsm flags" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         apply_schema()?
         let s = UiState.blank("memory")
         let cmds = ui.Cmds.new<Msg>()
@@ -176,7 +176,7 @@ test "settings persist theme journal path and edsm flags" {
 }
 
 test "setup wizard detect and close" {
-    provide { std.sys.Host, sql.sqlite.Memory } {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
         apply_schema()?
         let s = UiState.blank("memory")
         assert s.setup_open

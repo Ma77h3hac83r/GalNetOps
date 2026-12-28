@@ -101,10 +101,17 @@ CREATE TABLE IF NOT EXISTS codex_entries (
   timestamp DATETIME NOT NULL,
   UNIQUE(entry_id, region)
 );
+CREATE TABLE IF NOT EXISTS edastro_cache (
+  cache_key TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_systems_address ON systems(system_address);
 CREATE INDEX IF NOT EXISTS idx_bodies_system ON bodies(system_id);
 CREATE INDEX IF NOT EXISTS idx_route_timestamp ON route_history(timestamp);
 CREATE INDEX IF NOT EXISTS idx_edsm_cache_expires ON edsm_cache(expires_at);
+CREATE INDEX IF NOT EXISTS idx_edastro_cache_expires ON edastro_cache(expires_at);
 CREATE INDEX IF NOT EXISTS idx_codex_entry_id ON codex_entries(entry_id);
 """
 
@@ -265,9 +272,54 @@ pub fn put_setting(key: str, value: str) needs { sql.Db } fails { sql.Error } {
 
 pub fn put_edsm_cache(key: str, cache_type: str, data: str, expires_at: str) needs { sql.Db } fails { sql.Error } {
     let _ = sql.exec(
-        "INSERT INTO edsm_cache(cache_key, cache_type, data, expires_at) VALUES(?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
+        "INSERT INTO edsm_cache(cache_key, cache_type, data, expires_at) VALUES(?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at, created_at = CURRENT_TIMESTAMP",
         [sql.text(key), sql.text(cache_type), sql.text(data), sql.text(expires_at)],
     )?
+}
+
+@derive(sql.Row, Eq, Show)
+pub struct CacheRow {
+    pub data: str,
+    pub expires_at: str,
+}
+
+pub fn get_edsm_cache_row(key: str) -> Option<CacheRow> needs { sql.Db } fails { sql.Error } {
+    let data = sql"SELECT data FROM edsm_cache WHERE cache_key = ${key}".scalar_opt<str>()?
+    let .Some(body) = data else { return .None }
+    let expires = sql"SELECT CAST(expires_at AS TEXT) FROM edsm_cache WHERE cache_key = ${key}".scalar_opt<str>()? ?? "0"
+    .Some(CacheRow { data: body, expires_at: expires })
+}
+
+pub fn get_edsm_cache(key: str, now_ms: u64) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    let row = get_edsm_cache_row(key)?
+    let .Some(hit) = row else { return .None }
+    let exp = std.num.parse_i64(hit.expires_at) ?? 0
+    if exp > now_ms.to_i64() { .Some(hit.data) } else { .None }
+}
+
+pub fn put_edastro_cache(key: str, data: str, expires_at: str) needs { sql.Db } fails { sql.Error } {
+    let _ = sql.exec(
+        "INSERT INTO edastro_cache(cache_key, data, expires_at) VALUES(?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at, created_at = CURRENT_TIMESTAMP",
+        [sql.text(key), sql.text(data), sql.text(expires_at)],
+    )?
+}
+
+pub fn get_edastro_cache_row(key: str) -> Option<CacheRow> needs { sql.Db } fails { sql.Error } {
+    let data = sql"SELECT data FROM edastro_cache WHERE cache_key = ${key}".scalar_opt<str>()?
+    let .Some(body) = data else { return .None }
+    let expires = sql"SELECT CAST(expires_at AS TEXT) FROM edastro_cache WHERE cache_key = ${key}".scalar_opt<str>()? ?? "0"
+    .Some(CacheRow { data: body, expires_at: expires })
+}
+
+pub fn get_edastro_cache(key: str, now_ms: u64) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    let row = get_edastro_cache_row(key)?
+    let .Some(hit) = row else { return .None }
+    let exp = std.num.parse_i64(hit.expires_at) ?? 0
+    if exp > now_ms.to_i64() { .Some(hit.data) } else { .None }
+}
+
+pub fn get_edastro_cache_any(key: str) -> Option<str> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT data FROM edastro_cache WHERE cache_key = ${key}".scalar_opt<str>()?
 }
 
 pub fn apply_signals(system_address: i64, body_id: i64, signals: Vec<SignalCount>) needs { sql.Db } fails { sql.Error } {

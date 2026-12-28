@@ -43,6 +43,70 @@ pub fn parse_edsm_system(body: str) -> EdsmSystem fails { std.json.Bad } {
     std.json.decode<EdsmSystem>(body)?
 }
 
+@derive(std.Json, Eq, Show)
+pub struct EdsmBodies {
+    pub name: Option<str>,
+    pub bodyCount: Option<i64>,
+}
+
+@derive(std.Json, Eq, Show)
+pub struct EdsmValue {
+    pub name: Option<str>,
+    pub estimatedValue: Option<i64>,
+    pub estimatedValueMapped: Option<i64>,
+}
+
+@derive(Eq, Show)
+pub struct EdsmLookup {
+    pub status: str,
+    pub system_name: str,
+    pub body_count: i64,
+    pub estimated_value: i64,
+    pub estimated_mapped: i64,
+    pub allegiance: str,
+    pub security: str,
+}
+
+pub fn empty_edsm_lookup(move status: str) -> EdsmLookup {
+    EdsmLookup {
+        status,
+        system_name: "",
+        body_count: 0,
+        estimated_value: 0,
+        estimated_mapped: 0,
+        allegiance: "",
+        security: "",
+    }
+}
+
+pub fn parse_edsm_bodies(body: str) -> EdsmBodies fails { std.json.Bad } {
+    std.json.decode<EdsmBodies>(body)?
+}
+
+pub fn parse_edsm_value(body: str) -> EdsmValue fails { std.json.Bad } {
+    std.json.decode<EdsmValue>(body)?
+}
+
+pub fn lookup_from_payloads(system_body: str, bodies_body: str, value_body: str, status: str) -> EdsmLookup {
+    let out = empty_edsm_lookup(status.clone())
+    let sys = try parse_edsm_system(system_body)
+    if sys is .Ok(info) {
+        out.system_name = info.name.clone()
+        if info.information is .Some(details) {
+            out.allegiance = details.allegiance ?? ""
+            out.security = details.security ?? ""
+        }
+    }
+    let bodies = try parse_edsm_bodies(bodies_body)
+    if bodies is .Ok(b) { out.body_count = b.bodyCount ?? 0 }
+    let value = try parse_edsm_value(value_body)
+    if value is .Ok(v) {
+        out.estimated_value = v.estimatedValue ?? 0
+        out.estimated_mapped = v.estimatedValueMapped ?? 0
+    }
+    out
+}
+
 pub fn fetch_edsm_sol_body() -> str needs { http.Client } fails { http.ClientError } {
     let resp = http.Client.execute(edsm_request())?.filter_status_ok()?
     resp.text()?

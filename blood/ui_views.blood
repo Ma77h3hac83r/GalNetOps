@@ -118,6 +118,9 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 carbon_btn(mut v, t, "active-sys", "Active", s.follow_active, .JumpActive)
                 ui.kit.tooltip(mut v, "active-tip", "Show the active system", kit_mode(s.theme))
             }
+            carbon_btn(mut v, t, "edsm-refresh", "EDSM", false, .RefreshEdsm)
+            ui.kit.tooltip(mut v, "edsm-tip", "Refresh EDSM", kit_mode(s.theme))
+            ink(mut v, t, "edsm-status", s.edsm_status.clone(), true)
             carbon_btn(mut v, t, "setup", "Journal", false, .OpenSetup)
         }
         if s.search_hits.len() > 0 {
@@ -133,6 +136,11 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             ink(mut v, t, "region", s.region_name.clone(), true)
             ink(mut v, t, "bodies", "Bodies ${s.body_count}", true)
             ink(mut v, t, "value", "${s.system_value} CR", true)
+            if s.edsm_status != "disabled" && s.edsm_status != "idle" {
+                ink(mut v, t, "edsm-bodies", "EDSM ${s.edsm_body_count}", true)
+                ink(mut v, t, "edsm-cr", "EDSM ${s.edsm_value} CR", true)
+                if !s.edsm_allegiance.is_empty() { ink(mut v, t, "edsm-all", s.edsm_allegiance.clone(), true) }
+            }
             if !s.active_system_name.is_empty() {
                 ink(mut v, t, "active-name", "Active ${s.active_system_name}", true)
             }
@@ -215,6 +223,9 @@ fn draw_history(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                     ink(mut v, t, "ht", row.timestamp.clone(), true)
                     ink(mut v, t, "hn", row.name.clone(), false)
                     ink(mut v, t, "hd", "${row.jump_distance ?? 0.0} Ly", true)
+                    if s.edsm_enabled && row.name == s.system_name && s.edsm_value > 0 {
+                        ink(mut v, t, "he", "EDSM ${s.edsm_value} CR", true)
+                    }
                 }
                 i += 1
             }
@@ -229,6 +240,14 @@ fn draw_planner(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             section(mut v, t, "wp-label", "WAYPOINTS")
             v.field("wp-name", "System", s.planner_name.clone(), ui.FieldSpec {}, { move text => .PlannerName(text) })
             v.field("wp-cat", "Category", s.planner_category.clone(), ui.FieldSpec {}, { move text => .PlannerCategory(text) })
+            v.field("wp-range", "Jump ly", "${s.jump_range}", ui.FieldSpec {}, { move text => .JumpRange(text) })
+            ink(mut v, t, "route-ly", "${s.route_distance_ly} ly · ${s.route_jumps} jumps", true)
+            if s.nav_hops.len() > 0 {
+                section(mut v, t, "nav-label", "NAV ROUTE")
+                for i in 0..s.nav_hops.len() {
+                    ink(mut v, t, "nav-${i}", s.nav_hops[i].StarSystem.clone(), true)
+                }
+            }
             v.row("wp-actions", ui.Box { gap: 6.0 }) { mut v =>
                 carbon_btn(mut v, t, "add-wp", "Add", true, .AddWaypoint)
                 carbon_btn(mut v, t, "clear-wp", "Clear", false, .ClearWaypoints)
@@ -247,6 +266,11 @@ fn draw_planner(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
         }
         v.col("pois", ui.Box { h: .Fill, gap: 8.0, style: panel }) { mut v =>
             section(mut v, t, "poi-label", "EDASTRO POI")
+            v.row("edastro-actions", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                carbon_btn(mut v, t, "edastro-refresh", "Refresh", false, .RefreshEdastro)
+                ui.kit.tooltip(mut v, "edastro-tip", "Refresh EDAstro", kit_mode(s.theme))
+                ink(mut v, t, "edastro-status", s.edastro_status.clone(), true)
+            }
             v.scroll("poi-list", ui.Box { h: .Fill }) { mut v =>
                 for i in 0..s.pois.len() {
                     let poi = s.pois[i]
@@ -329,6 +353,9 @@ fn draw_stats(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                     ink(mut v, t, "rare-${i}", s.rare[i].clone(), false)
                 }
             }
+            if !s.records_label.is_empty() {
+                ink(mut v, t, "records", s.records_label.clone(), true)
+            }
             section(mut v, t, "bt-label", "BODY TYPES")
             draw_bars(mut v, t, "body-bars", s.body_types.clone())
             section(mut v, t, "gn-label", "GENERA")
@@ -346,6 +373,9 @@ fn draw_codex(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 let name = cats[i].clone()
                 carbon_btn(mut v, t, "cat-${i}", name.clone(), s.codex_filter == name, .CodexFilter(name))
             }
+        }
+        if !s.records_label.is_empty() {
+            ink(mut v, t, "codex-records", s.records_label.clone(), true)
         }
         let at = s.codex_list.shown()
         v.list("codex-list", ui.Box { h: .Fill }, at) { mut v =>

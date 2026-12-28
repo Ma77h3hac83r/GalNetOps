@@ -1,0 +1,99 @@
+namespace galnetops
+
+test "EDSM cache hit miss and settings toggle gating" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        http.ClientStubCtrl.on_get("/api-v1/system", 200, r#"{"name":"Sol","id64":10477373803,"coords":{"x":0.0,"y":0.0,"z":0.0},"information":{"allegiance":"Federation","security":"High"}}"#)
+        http.ClientStubCtrl.on_get("/api-system-v1/bodies", 200, r#"{"name":"Sol","bodyCount":41}"#)
+        http.ClientStubCtrl.on_get("/api-system-v1/estimated-value", 200, r#"{"name":"Sol","estimatedValue":12345,"estimatedValueMapped":67890}"#)
+        let last: u64 = 0
+        let miss = lookup_edsm("Sol", true, false, true, false, 1000, mut last)
+        assert miss.status == "online"
+        assert miss.body_count == 41
+        assert miss.estimated_value == 12345
+        let hit = lookup_edsm("Sol", true, false, true, false, 2000, mut last)
+        assert hit.status == "cached"
+        assert hit.estimated_value == 12345
+        let disabled = lookup_edsm("Sol", false, false, true, true, 3000, mut last)
+        assert disabled.status == "disabled"
+        assert production_tls_config().allow_private_ips == false
+    }
+}
+
+test "EDAstro sqlite cache and offline fallback to local GEC sample" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        let offline = load_edastro_pois(1000, false)
+        assert offline.1 == "offline"
+        assert offline.0.len() == 3
+        assert offline.0[0].name == "The Ammonia Lyceum"
+        let sample = std.sys.Fs.read_text(fixture_path("gec_combined_sample.json")?)?
+        put_edastro_cache("gec-combined", sample, cache_expiry_stamp(1000, EDASTRO_DB_TTL_MS))?
+        let cached = load_edastro_pois(2000, false)
+        assert cached.1 == "cached"
+        assert cached.0.len() == 3
+        http.ClientStubCtrl.on_get("/gec/json/combined", 200, sample)
+        let live = load_edastro_pois(3000, true)
+        assert live.1 == "live"
+        assert live.0.len() == 3
+    }
+}
+
+test "3D route distance and jump estimate" {
+    let hops: Vec<NavHop> = [
+        NavHop { StarSystem: "Sol", SystemAddress: 1, StarPos: [0.0, 0.0, 0.0], StarClass: "G" },
+        NavHop { StarSystem: "Alpha Centauri", SystemAddress: 2, StarPos: [3.03125, -0.09375, 3.15625], StarClass: "G" },
+    ]
+    let dist = route_distance_hops(hops)
+    assert dist > 4.3 && dist < 4.5
+    assert estimate_jump_count(dist, 50.0) == 1
+    assert estimate_jump_count(120.0, 50.0) == 3
+    assert distance_ly(0.0, 0.0, 0.0, 0.0, 0.0, 0.0) == 0.0
+}
+
+test "NavRoute.json sync fills planner hops and keeps manual waypoints" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        let dir = std.r#test.TempDir.with_prefix("galnetops-navsync")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        std.sys.Fs.copy_file(fixture_path("NavRouteFile.json")?, dir.join("NavRoute.json")?)?
+        let s = UiState.blank("memory")
+        s.journal_path = dir.path()
+        s.setup_open = false
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut s, .PlannerName("Sol"), mut cmds)
+        on(mut s, .PlannerCategory("Home"), mut cmds)
+        on(mut s, .AddWaypoint, mut cmds)
+        on(mut s, .Tick, mut cmds)
+        assert s.waypoints.len() == 1
+        assert s.waypoints[0].name == "Sol"
+        assert s.nav_hops.len() == 2
+        assert s.nav_hops[1].StarSystem == "Alpha Centauri"
+        assert s.route_distance_ly > 4.3
+        assert s.route_jumps >= 1
+        s.tab = 2
+        scene_step_phase5(s)
+    }
+}
+
+test "headless explorer draws EDSM refresh and planner refresh" {
+    provide { std.sys.Host, sql.sqlite.Memory, http.Client.Stub(.empty()) } {
+        apply_schema()?
+        let s = UiState.blank("memory")
+        s.setup_open = false
+        s.live_session = true
+        s.edsm_status = "cached"
+        s.edastro_status = "offline"
+        scene_step_phase5(s)
+        s.tab = 2
+        scene_step_phase5(s)
+        s.tab = 1
+        scene_step_phase5(s)
+    }
+}
+
+fn scene_step_phase5(s: UiState) {
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}

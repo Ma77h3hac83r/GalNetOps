@@ -1,0 +1,102 @@
+namespace galnetops
+
+pub const EDSM_DB_TTL_MS: u64 = 86400000
+pub const EDASTRO_DB_TTL_MS: u64 = 7200000
+
+fn fetch_cached_or_live(key: str, cache_type: str, url: str, now_ms: u64, force: bool, mut last_ms: u64) -> (Option<str>, str, u64) needs { sql.Db, http.Client, std.sys.Clock } {
+    if !force {
+        let cached = try get_edsm_cache(key, now_ms)
+        if cached is .Ok(.Some(body)) { return (.Some(body), "cached", last_ms) }
+    }
+    let wait = rate_limit_wait_ms(last_ms, now_ms)
+    if wait > 0 { std.sys.Clock.sleep(std.time.millis(wait.to_i64())) }
+    let fetched = try tls_get(url, production_tls_config())
+    last_ms = std.sys.Clock.now()
+    if fetched is .Ok(body) {
+        let stored: Option<()> = try put_edsm_cache(key, cache_type, body.clone(), cache_expiry_stamp(now_ms, EDSM_DB_TTL_MS))
+        let _ = stored
+        return (.Some(body), "online", last_ms)
+    }
+    let stale = try get_edsm_cache_row(key)
+    if stale is .Ok(.Some(row)) { return (.Some(row.data), "cached", last_ms) }
+    (.None, "offline", last_ms)
+}
+
+pub fn lookup_edsm(name: str, enabled: bool, spoiler_free: bool, visited: bool, force: bool, now_ms: u64, mut last_ms: u64) -> EdsmLookup needs { sql.Db, http.Client, std.sys.Clock } {
+    if !enabled { return empty_edsm_lookup("disabled") }
+    if name.trim().is_empty() { return empty_edsm_lookup("idle") }
+    let sys_key = "system:${name}"
+    let bodies_key = "bodies:${name}"
+    let value_key = "value:${name}"
+    let sys = fetch_cached_or_live(sys_key, "system", edsm_system_url_encoded(name), now_ms, force, mut last_ms)
+    last_ms = sys.2
+    let .Some(sys_body) = sys.0 else { return empty_edsm_lookup(sys.1) }
+    let bodies_body = ""
+    let value_body = ""
+    let status = sys.1.clone()
+    if !spoiler_free || visited {
+        let bodies = fetch_cached_or_live(bodies_key, "bodies", edsm_bodies_url_encoded(name), now_ms, force, mut last_ms)
+        last_ms = bodies.2
+        if bodies.0 is .Some(b) { bodies_body = b }
+        if bodies.1 == "online" { status = "online" }
+        let values = fetch_cached_or_live(value_key, "value", edsm_value_url(name), now_ms, force, mut last_ms)
+        last_ms = values.2
+        if values.0 is .Some(v) { value_body = v }
+        if values.1 == "online" { status = "online" }
+    }
+    lookup_from_payloads(sys_body, bodies_body, value_body, status)
+}
+
+pub fn load_local_gec_pois() -> Vec<GecPoi> needs { std.sys.Fs } {
+    let fixture = try fixture_path("gec_combined_sample.json")
+    let .Ok(path) = fixture else { return [] }
+    let text: Option<str> = try std.sys.Fs.read_text(path)
+    let .Some(body) = text else { return [] }
+    let parsed: Option<Vec<GecPoi>> = try parse_gec_pois(body)
+    parsed ?? []
+}
+
+pub fn load_edastro_pois(now_ms: u64, force: bool) -> (Vec<GecPoi>, str) needs { sql.Db, std.sys.Fs, http.Client, std.sys.Clock } {
+    if !force {
+        let cached = try get_edastro_cache("gec-combined", now_ms)
+        if cached is .Ok(.Some(body)) {
+            let parsed = try parse_gec_pois(body)
+            if parsed is .Ok(pois) { return (pois, "cached") }
+        }
+    }
+    let fetched = try fetch_gec_combined(production_tls_config())
+    if fetched is .Ok(body) {
+        let parsed = try parse_gec_pois(body)
+        if parsed is .Ok(pois) {
+            let stored: Option<()> = try put_edastro_cache("gec-combined", body, cache_expiry_stamp(now_ms, EDASTRO_DB_TTL_MS))
+            let _ = stored
+            return (pois, "live")
+        }
+    }
+    let stale = try get_edastro_cache_any("gec-combined")
+    if stale is .Ok(.Some(body)) {
+        let parsed = try parse_gec_pois(body)
+        if parsed is .Ok(pois) { return (pois, "cached") }
+    }
+    (load_local_gec_pois(), "offline")
+}
+
+pub fn refresh_edastro_records(now_ms: u64, force: bool) -> (RecordSummary, str) needs { sql.Db, http.Client, std.sys.Clock } {
+    if !force {
+        let cached = try get_edastro_cache("records-elw", now_ms)
+        if cached is .Ok(.Some(html)) {
+            return (scan_records_html(html), "cached")
+        }
+    }
+    let fetched = try fetch_records_html("earth-like-world", production_tls_config())
+    if fetched is .Ok(html) {
+        let stored: Option<()> = try put_edastro_cache("records-elw", html.clone(), cache_expiry_stamp(now_ms, EDASTRO_DB_TTL_MS))
+        let _ = stored
+        return (scan_records_html(html), "live")
+    }
+    let stale = try get_edastro_cache_any("records-elw")
+    if stale is .Ok(.Some(html)) {
+        return (scan_records_html(html), "cached")
+    }
+    (RecordSummary { body_type: "", last_updated: "", attributes: [], highest_values: [] }, "offline")
+}

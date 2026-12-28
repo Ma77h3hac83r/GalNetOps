@@ -91,3 +91,12 @@ pub fn scan_records_html(html: str) -> RecordSummary {
 pub fn records_url(slug: str) -> str {
     "https://edastro.com/records/${slug}.html"
 }
+
+pub fn fetch_gec_combined(cfg: TlsClientConfig) -> str needs { http.Client } fails { http.ClientError } {
+    tls_get(GEC_COMBINED_URL, cfg)?
+}
+
+pub fn fetch_records_html(slug: str, cfg: TlsClientConfig) -> str needs { http.Client } fails { http.ClientError } {
+    tls_get(records_url(slug), cfg)?
+}
+
