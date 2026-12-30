@@ -5,11 +5,14 @@ Package {
     ffi: Ffi {}
     deps: [
         Dep { name: "sql", source: .Blood, caps: [.Clock] }
-        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Stdio] }
+        Dep { name: "sql.sqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "tls.awslc", source: .Blood, allow_ffi: true, caps: [.Fs, .Random] }
         Dep { name: "watch", source: .Blood, caps: [.Clock, .Env, .Fs], allow_ffi: true }
         Dep { name: "html", source: .Blood }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
         Dep { name: "ui.app", source: .Blood, allow_ffi: true }
+        Dep { name: "ui.tokens", source: .Blood }
     ]
 }

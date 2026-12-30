@@ -129,7 +129,7 @@ Scan ingest stores `Parents` as `parent_id`, marks first discovery from `WasDisc
 
 ## Remaining limitations for Phase 5
 
-- Blood `v0.0.25` still builds `galnetops.ui_main` only with `ui.WindowHost`. The SQLite and journal-wired session remains `galnetops.main --ui`.
+- Blood `v0.0.28` still builds the window-only Carbon shell (`galnetops.ui_main`) with `ui.WindowHost`. The SQLite and journal-wired session remains `galnetops.main --ui`.
 - `v.canvas` has no pointer-to-body hit API in this wiring, so map selection uses clickable body-id buttons under the canvas rather than picking the arc under the cursor.
 - Live EDAstro network refresh is still the checked-in GEC sample.
 - Linux `ui.desktop` file dialogs remain unsupported; journal path entry is typed.

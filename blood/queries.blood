@@ -57,7 +57,7 @@ pub fn backup_database(src: str, dest: str) needs { std.sys.Fs, sql.Db, sql.sqli
     let _ = std.sys.Fs.copy_file(src, dest)?
 }
 
-pub fn validate_import(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, sql.Error } {
+pub fn validate_import(path: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError, sql.Error } {
     if !std.sys.Fs.exists(path)? { return false }
     provide { sql.sqlite.Open(path, .{}) } {
         let tables = sql"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('systems','bodies','settings')".scalar<i64>()?

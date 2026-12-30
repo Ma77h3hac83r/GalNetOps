@@ -1,6 +1,6 @@
 namespace galnetops
 
-fn write_db(path: str, marker: str) needs { std.sys.Fs, std.sys.Clock } fails { sql.Error, std.sys.IoError, std.Malformed, std.json.Bad } {
+fn write_db(path: str, marker: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { sql.Error, std.sys.IoError, std.Malformed, std.json.Bad } {
     provide { sql.sqlite.Open(path, .{}) } {
         apply_schema()?
         put_setting("swap_marker", marker)?

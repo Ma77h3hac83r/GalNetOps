@@ -177,7 +177,7 @@ fn persist_waypoints(s: UiState) needs { sql.Db } {
     save_setting(s, "route_waypoints", encode_waypoints(s.waypoints.clone()))
 }
 
-pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db, std.sys.Fs, std.sys.Clock, std.sys.Env, sql.sqlite.Sqlite, http.Client } {
+pub fn on(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { sql.Db, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Random, sql.sqlite.Sqlite, http.Client } {
     let tick = msg is .Tick
     match msg {
         .Pick(i) => s.tab = i,
@@ -391,15 +391,17 @@ fn reload_selected(mut s: UiState) needs { sql.Db } fails { sql.Error } {
     reload_biologicals(mut s)?
 }
 
-/// Blood 0.0.25 grants `ui_main` only `ui.WindowHost`. The wired desktop session is
-/// `launch_ui`, started from `galnetops.main --ui` where `std.sys.Host` is available.
-pub fn ui_main() -> u8 needs { ui.WindowHost } {
+/// Window-only Carbon shell used by `galnetops.ui_main.main`. The wired desktop
+/// session is `launch_ui`, started from `galnetops.main --ui` where `std.sys.Host`
+/// is available. Blood 0.0.28 requires a binary entry with `needs` to be `main`,
+/// and program entries must `provide` `ui.WindowHost` rather than list it in `needs`.
+pub fn ui_shell() -> u8 needs { ui.WindowHost } {
     let state = UiState.blank("galnetops.db")
     state.status = "Start the wired app with galnetops.main --ui"
     ui.app.run("GalNetOps", 1180.0, 760.0, move state, draw, on_window)
 }
 
-fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+pub fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     match msg {
         .Pick(i) => s.tab = i,
         .ToggleTheme => s.theme = next_theme(s.theme),
@@ -418,12 +420,12 @@ fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
     let _ = cmds
 }
 
-pub fn launch_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, http.Client } {
+pub fn launch_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Random, http.Client } {
     let opened: Option<u8> = try run_ui()
     opened ?? 2
 }
 
-fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, http.Client } fails { sql.Error } {
+fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Random, http.Client } fails { sql.Error } {
     let swapped = try swap_imported_database("galnetops.db")
     let _ = swapped
     provide { sql.sqlite.Open("galnetops.db", .{}) } {

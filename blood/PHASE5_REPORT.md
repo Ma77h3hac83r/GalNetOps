@@ -92,7 +92,7 @@ Covered by `3D route distance and jump estimate` and `NavRoute.json sync fills p
 
 ## Remaining items for Phase 6
 
-- Blood `v0.0.25` still builds `galnetops.ui_main` only with `ui.WindowHost`. The wired session remains `galnetops.main --ui`.
+- Blood `v0.0.28` still builds the window-only Carbon shell (`galnetops.ui_main`) with `ui.WindowHost`. The wired session remains `galnetops.main --ui`.
 - Production HTTP keeps `allow_private_ips: false`. This VM's DNS sinkhole can make live EDSM/EDAstro fetches fail; the UI then shows cached or offline fallback.
 - Live EDAstro records use the Earth-like world page only.
 - Manual waypoint distances require the system to exist in the local SQLite database.

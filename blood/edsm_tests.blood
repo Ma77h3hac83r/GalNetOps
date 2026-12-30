@@ -34,7 +34,7 @@ test "stubbed HTTPS client applies timeout and size limits" {
 test "live HTTPS GET against EDSM Sol" {
     // Default Client.Host refuses RFC 6890 addresses. This VM resolves www.edsm.net to
     // 198.18.128.2 (benchmarking range), so the live GET opts into allow_private_ips.
-    provide { std.sys.Host, http.DnsLookup, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
+    provide { std.sys.Host, http.DnsLookup, tls.awslc.Sys, tls.awslc.Live, http.ClientFetch(http.ClientFetchConfig { allow_private_ips: true }) } {
         let body = try fetch_edsm_sol_body()
         match body {
             .Ok(text) => {

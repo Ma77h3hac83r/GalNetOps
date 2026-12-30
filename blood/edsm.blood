@@ -205,5 +205,5 @@ pub fn fetch_edsm_sol() -> EdsmSystem needs { http.Client } fails { http.ClientE
 
 /// `pkg/html` encodes and escapes HTML. It does not build a DOM, so EDAstro pages need another parser.
 pub fn html_parser_status() -> str {
-    "pkg/html is an HTML encoder/escaper (decode_entities, sealed Html/Url). It has no DOM query API. pkg/tree_sitter can parse HTML only with a prebuilt .bstb grammar table, and v0.0.25 does not bundle an HTML grammar. Best EDAstro approach: vendor or generate a Tree-sitter HTML table and query tables, or write a purpose-built HTML scanner for the known EDAstro record page shape."
+    "pkg/html is an HTML encoder/escaper (decode_entities, sealed Html/Url). It has no DOM query API. pkg/tree_sitter can parse HTML only with a prebuilt .bstb grammar table, and v0.0.28 does not bundle an HTML grammar. Best EDAstro approach: vendor or generate a Tree-sitter HTML table and query tables, or write a purpose-built HTML scanner for the known EDAstro record page shape."
 }
