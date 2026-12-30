@@ -62,6 +62,15 @@ Lock {
       caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
     }
     LockedDep {
+      name: "image"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.28"
+      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+      hash: "blake3:8aaa27cadfc5679d94e1f2318e46d7585da73fc8a3e0a0219c65487ca7d1b53b"
+      path: "pkg/image"
+    }
+    LockedDep {
       name: "motion"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
@@ -98,6 +107,16 @@ Lock {
       path: "pkg/sql/sqlite"
       deps: ["bsqlite", "sql"]
       caps: [.Clock, .Fs, .Random, .Stdio]
+    }
+    LockedDep {
+      name: "svg"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.28"
+      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+      hash: "blake3:5ee21768b83a1cb0bb872e4c9e760b6f643046e1680d5305a94e363dd00c23ac"
+      path: "pkg/svg"
+      deps: ["color", "xml"]
     }
     LockedDep {
       name: "tls"
@@ -218,6 +237,14 @@ Lock {
       deps: ["walk"]
       caps: [.Clock, .Env, .Fs]
       allow_ffi: true
+    }
+    LockedDep {
+      name: "xml"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      commit: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+      hash: "blake3:3b506fbfcd628df1b25dc3dc103d4e9fce9713cfde75a7734928b69f1f9c1637"
+      path: "pkg/xml"
     }
   ]
 }

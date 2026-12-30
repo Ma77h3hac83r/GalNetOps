@@ -1,0 +1,163 @@
+namespace galnetops
+
+pub struct RasterIcon {
+    pub width: u64,
+    pub height: u64,
+    pub pixels: Vec<u8>,
+}
+
+pub fn icon_file(name: str) -> str {
+    "${name}.svg"
+}
+
+pub fn icon_path(name: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    resource_path("icons", icon_file(name))?
+}
+
+pub fn icon_index(name: str) -> i64 {
+    let names = icon_registry()
+    for i in 0..names.len() {
+        if names[i] == name { return i.to_i64() }
+    }
+    -1
+}
+
+pub fn icon_registry() -> [str; 23] {
+    [
+        "search",
+        "telescope",
+        "planet",
+        "moon",
+        "star",
+        "leaf",
+        "mountain",
+        "map-pin",
+        "circle-check",
+        "map",
+        "circle",
+        "history",
+        "route",
+        "chart-bar",
+        "book",
+        "settings",
+        "sun",
+        "palette",
+        "refresh",
+        "database",
+        "plug-connected",
+        "home",
+        "info-circle",
+    ]
+}
+
+pub fn tab_icon_name(tab: u64) -> str {
+    match tab {
+        0 => "telescope",
+        1 => "history",
+        2 => "route",
+        3 => "chart-bar",
+        4 => "book",
+        _ => "settings",
+    }
+}
+
+pub fn theme_icon_rgb(id: ThemeId) -> u32 {
+    match id {
+        .DeepSpace => 0xe6edf5,
+        .Daybreak => 0x17283b,
+        .EliteClassic => 0xffe7cc,
+        .Nebula => 0xf0eafb,
+        .Frontier => 0xe5ede5,
+        .Guardian => 0xddf5f2,
+    }
+}
+
+fn rgb_channels(rgb: u32) -> [u8; 3] {
+    ui.rgb_bytes(rgb)
+}
+
+pub fn tint_icon_pixels(pixels: Vec<u8>, rgb: u32) -> Vec<u8> {
+    let ch = rgb_channels(rgb)
+    let out = pixels.clone()
+    let i: u64 = 0
+    while i + 3 < out.len() {
+        if out[i + 3] != 0u8 {
+            out[i] = ch[0]
+            out[i + 1] = ch[1]
+            out[i + 2] = ch[2]
+        }
+        i += 4
+    }
+    out
+}
+
+pub fn raster_icon(name: str, size: u64) -> RasterIcon needs { std.sys.Fs } fails { std.sys.IoError, svg.Error } {
+    let path = icon_path(name)?
+    let bytes = std.sys.Fs.read(path)?
+    let surf = svg.render(bytes.view_of(), size, size)?
+    RasterIcon { width: surf.width, height: surf.height, pixels: move surf.pixels }
+}
+
+pub fn raster_icon_tinted(name: str, size: u64, theme: ThemeId) -> RasterIcon needs { std.sys.Fs } fails { std.sys.IoError, svg.Error } {
+    let raw = raster_icon(name, size)?
+    RasterIcon {
+        width: raw.width,
+        height: raw.height,
+        pixels: tint_icon_pixels(raw.pixels, theme_icon_rgb(theme)),
+    }
+}
+
+pub fn icon_has_ink(icon: RasterIcon) -> bool {
+    let i: u64 = 3
+    while i < icon.pixels.len() {
+        if icon.pixels[i] != 0u8 { return true }
+        i += 4
+    }
+    false
+}
+
+pub fn icon_sample_rgb(icon: RasterIcon) -> Option<[u8; 3]> {
+    let i: u64 = 0
+    while i + 3 < icon.pixels.len() {
+        if icon.pixels[i + 3] > 200u8 {
+            return .Some([icon.pixels[i], icon.pixels[i + 1], icon.pixels[i + 2]])
+        }
+        i += 4
+    }
+    .None
+}
+
+pub fn empty_icon_ids() -> Vec<ui.ImageId> {
+    let ids: Vec<ui.ImageId> = []
+    let names = icon_registry()
+    for i in 0..names.len() {
+        let _ = i
+        ids.push(ui.ImageId.none())
+    }
+    ids
+}
+
+pub fn icon_image(s: UiState, name: str) -> ui.ImageId {
+    let ix = icon_index(name)
+    if ix < 0 { return ui.ImageId.none() }
+    s.icon_ids.get_cloned(ix.to_u64()) ?? ui.ImageId.none()
+}
+
+pub fn upload_theme_icons(mut s: UiState, mut win: ui.Window) needs { ui.WindowHost, std.sys.Fs } {
+    if s.icons_ready && s.icons_theme == s.theme && s.icon_ids.len() == icon_registry().len() {
+        return
+    }
+    let names = icon_registry()
+    let ids: Vec<ui.ImageId> = []
+    for i in 0..names.len() {
+        let rendered: Option<RasterIcon> = try raster_icon_tinted(names[i], 48, s.theme)
+        if rendered is .Some(icon) {
+            ids.push(win.upload_image(icon.pixels.view_of(), icon.width, icon.height))
+        } else {
+            ids.push(ui.ImageId.none())
+        }
+    }
+    s.icon_ids = ids
+    s.icons_theme = s.theme
+    s.icons_ready = true
+}

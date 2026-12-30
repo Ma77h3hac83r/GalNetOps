@@ -123,6 +123,10 @@ pub struct UiState {
     pub live_session: bool,
     pub journal_file: str,
     pub tail: Tail,
+    pub fonts_ready: bool,
+    pub icons_ready: bool,
+    pub icons_theme: ThemeId,
+    pub icon_ids: Vec<ui.ImageId>,
 }
 
 pub fn tab_labels() -> [str; 6] {
@@ -239,6 +243,10 @@ pub fn UiState.blank(db_path: str) -> UiState {
         live_session: false,
         journal_file: "",
         tail: Tail.open(""),
+        fonts_ready: false,
+        icons_ready: false,
+        icons_theme: .DeepSpace,
+        icon_ids: empty_icon_ids(),
     }
 }
 

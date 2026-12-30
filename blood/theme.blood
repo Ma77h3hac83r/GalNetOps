@@ -389,20 +389,39 @@ pub fn carbon_header(t: CarbonTheme) -> ui.Style {
 }
 
 pub fn carbon_text(t: CarbonTheme, secondary: bool) -> ui.Style {
+    carbon_text_for(t, secondary, false)
+}
+
+pub fn carbon_text_for(t: CarbonTheme, secondary: bool, fonts_ready: bool) -> ui.Style {
     ui.Style {
         color: .Some(if secondary { t.text_secondary } else { t.text_primary }),
-        font: ui.Font.sized(13.0, ui.FACE_REGULAR),
+        font: ui.Font.sized(13.0, sans_face(fonts_ready, "regular")),
+    }
+}
+
+pub fn carbon_mono(t: CarbonTheme, secondary: bool, fonts_ready: bool) -> ui.Style {
+    ui.Style {
+        color: .Some(if secondary { t.text_secondary } else { t.text_primary }),
+        font: ui.Font.sized(12.0, mono_face(fonts_ready, "regular")),
     }
 }
 
 pub fn carbon_label(t: CarbonTheme) -> ui.Style {
+    carbon_label_for(t, false)
+}
+
+pub fn carbon_label_for(t: CarbonTheme, fonts_ready: bool) -> ui.Style {
     ui.Style {
         color: .Some(t.text_secondary),
-        font: ui.Font.sized(11.0, ui.FACE_MEDIUM),
+        font: ui.Font.sized(11.0, sans_face(fonts_ready, "medium")),
     }
 }
 
 pub fn carbon_button(t: CarbonTheme, primary: bool) -> ui.Style {
+    carbon_button_for(t, primary, false)
+}
+
+pub fn carbon_button_for(t: CarbonTheme, primary: bool, fonts_ready: bool) -> ui.Style {
     let bg = if primary { t.button_primary } else { t.layer_02 }
     let fg = if primary { t.text_on_color } else { t.text_primary }
     ui.Style {
@@ -413,7 +432,7 @@ pub fn carbon_button(t: CarbonTheme, primary: bool) -> ui.Style {
         border: .Some(if primary { t.interactive } else { t.border_strong }),
         radius: 0.0,
         pad: ui.Insets.xy(12.0, 6.0),
-        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+        font: ui.Font.sized(13.0, sans_face(fonts_ready, "medium")),
     }
 }
 
@@ -442,7 +461,16 @@ pub fn carbon_badge(t: CarbonTheme, tone: str) -> ui.Style {
     }
 }
 
+pub fn carbon_badge_for(t: CarbonTheme, tone: str, fonts_ready: bool) -> ui.Style {
+    let base = carbon_badge(t, tone)
+    ui.Style { font: ui.Font.sized(11.0, sans_face(fonts_ready, "medium")), ..base }
+}
+
 pub fn carbon_notice(t: CarbonTheme) -> ui.Style {
+    carbon_notice_for(t, false)
+}
+
+pub fn carbon_notice_for(t: CarbonTheme, fonts_ready: bool) -> ui.Style {
     ui.Style {
         bg: .Some(t.layer_02),
         color: .Some(t.text_primary),
@@ -450,11 +478,15 @@ pub fn carbon_notice(t: CarbonTheme) -> ui.Style {
         border: .Some(t.interactive),
         radius: 0.0,
         pad: ui.Insets.xy(12.0, 8.0),
-        font: ui.Font.sized(13.0, ui.FACE_MEDIUM),
+        font: ui.Font.sized(13.0, sans_face(fonts_ready, "medium")),
     }
 }
 
 pub fn carbon_tab(t: CarbonTheme, active: bool) -> ui.Style {
+    carbon_tab_for(t, active, false)
+}
+
+pub fn carbon_tab_for(t: CarbonTheme, active: bool, fonts_ready: bool) -> ui.Style {
     ui.Style {
         bg: .Some(if active { t.selected } else { t.layer_01 }),
         color: .Some(if active { t.text_primary } else { t.text_secondary }),
@@ -463,6 +495,6 @@ pub fn carbon_tab(t: CarbonTheme, active: bool) -> ui.Style {
         border: .Some(if active { t.interactive } else { t.border_subtle }),
         radius: 0.0,
         pad: ui.Insets.xy(10.0, 6.0),
-        font: ui.Font.sized(12.0, ui.FACE_MEDIUM),
+        font: ui.Font.sized(12.0, sans_face(fonts_ready, "medium")),
     }
 }

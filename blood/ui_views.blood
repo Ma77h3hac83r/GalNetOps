@@ -1,26 +1,51 @@
 namespace galnetops
 
 fn ink(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str, secondary: bool) {
-    let st = v.style(carbon_text(t, secondary))
+    ink_for(mut v, t, key, text, secondary, false)
+}
+
+fn ink_for(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str, secondary: bool, fonts_ready: bool) {
+    let st = v.style(carbon_text_for(t, secondary, fonts_ready))
+    v.text(key, text, st)
+}
+
+fn ink_mono(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str, fonts_ready: bool) {
+    let st = v.style(carbon_mono(t, true, fonts_ready))
     v.text(key, text, st)
 }
 
 fn section(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str) {
-    let st = v.style(carbon_label(t))
+    section_for(mut v, t, key, text, false)
+}
+
+fn section_for(mut v: ui.View<Msg>, t: CarbonTheme, key: str, text: str, fonts_ready: bool) {
+    let st = v.style(carbon_label_for(t, fonts_ready))
     v.text(key, text, st)
 }
 
 fn carbon_btn(mut v: ui.View<Msg>, t: CarbonTheme, key: str, label: str, primary: bool, move msg: Msg) {
-    let st = v.style(carbon_button(t, primary))
+    carbon_btn_for(mut v, t, key, label, primary, false, move msg)
+}
+
+fn carbon_btn_for(mut v: ui.View<Msg>, t: CarbonTheme, key: str, label: str, primary: bool, fonts_ready: bool, move msg: Msg) {
+    let st = v.style(carbon_button_for(t, primary, fonts_ready))
     v.button_styled(key, label, st, move msg)
+}
+
+fn draw_icon(mut v: ui.View<Msg>, s: UiState, key: str, name: str, size: f32) {
+    let id = icon_image(s, name)
+    if !id.is_none() {
+        v.image(key, ui.Size { w: size, h: size }, id)
+    }
 }
 
 fn draw_header(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
     let st = v.style(carbon_header(t))
     v.col("header", ui.Box { gap: 8.0, style: st }) { mut v =>
         v.row("brand", ui.Box { gap: 12.0, align: .Center }) { mut v =>
-            let brand = v.style(ui.Style { color: .Some(t.text_primary), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
-            let ops = v.style(ui.Style { color: .Some(t.interactive), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+            draw_icon(mut v, s, "brand-icon", "telescope", 18.0)
+            let brand = v.style(ui.Style { color: .Some(t.text_primary), font: ui.Font.sized(16.0, sans_face(s.fonts_ready, "semibold")) })
+            let ops = v.style(ui.Style { color: .Some(t.interactive), font: ui.Font.sized(16.0, sans_face(s.fonts_ready, "semibold")) })
             v.text("title-galnet", "GalNet", brand)
             v.text("title-ops", "Ops", ops)
             v.spacer("grow", .Fill, .Fixed { pt: 0.0 })
@@ -28,20 +53,22 @@ fn draw_header(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             let sys = if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }
             let active = if s.active_system_name.is_empty() { sys.clone() } else { s.active_system_name.clone() }
             let region_label = if s.region_name.is_empty() { "Unknown region" } else { s.region_name.clone() }
-            ink(mut v, t, "status", "${status}  ·  ${sys}  ·  ${region_label}", true)
+            ink_for(mut v, t, "status", "${status}  ·  ${sys}  ·  ${region_label}", true, s.fonts_ready)
             if !s.follow_active && s.active_system_id != 0 && s.system_id != s.active_system_id {
                 ink(mut v, t, "active-ind", "Active ${active}", true)
                 carbon_btn(mut v, t, "jump-active", "Active", true, .JumpActive)
                 ui.kit.tooltip(mut v, "jump-tip", "Jump back to the active system", kit_mode(s.theme))
             }
-            carbon_btn(mut v, t, "theme", theme_label(s.theme), false, .ToggleTheme)
+            draw_icon(mut v, s, "theme-icon", if t.mode is .Light { "sun" } else { "palette" }, 16.0)
+            carbon_btn_for(mut v, t, "theme", theme_label(s.theme), false, s.fonts_ready, .ToggleTheme)
             ui.kit.tooltip(mut v, "theme-tip", "Cycle theme", kit_mode(s.theme))
         }
         v.row("tabs", ui.Box { gap: 4.0 }) { mut v =>
             let labels = tab_labels()
             for i in 0..labels.len() {
                 let active = s.tab == i
-                let st = v.style(carbon_tab(t, active))
+                let st = v.style(carbon_tab_for(t, active, s.fonts_ready))
+                draw_icon(mut v, s, "tab-icon-${i}", tab_icon_name(i), 14.0)
                 v.button_styled("tab-${i}", labels[i], st, .Pick(i))
             }
         }
@@ -59,7 +86,11 @@ fn body_is_moon(body: BodyDetailRow) -> bool {
 }
 
 fn badge(mut v: ui.View<Msg>, t: CarbonTheme, key: str, label: str, tone: str) {
-    let st = v.style(carbon_badge(t, tone))
+    badge_for(mut v, t, key, label, tone, false)
+}
+
+fn badge_for(mut v: ui.View<Msg>, t: CarbonTheme, key: str, label: str, tone: str, fonts_ready: bool) {
+    let st = v.style(carbon_badge_for(t, tone, fonts_ready))
     v.text(key, label, st)
 }
 
@@ -98,15 +129,28 @@ fn draw_map(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
     }
 }
 
-fn draw_body_badges(body: BodyDetailRow, mut v: ui.View<Msg>, t: CarbonTheme) {
+fn draw_body_badges(s: UiState, body: BodyDetailRow, mut v: ui.View<Msg>, t: CarbonTheme) {
     v.row("badges", ui.Box { gap: 4.0 }) { mut v =>
-        if body.discovered_by_me == 1 || body.was_discovered == 0 { badge(mut v, t, "fd", "FD", "warning") }
-        if body.mapped_by_me == 1 && body.was_mapped == 0 { badge(mut v, t, "fm", "FM", "info") }
-        if body.was_footfalled == 0 && body.landable == 1 { badge(mut v, t, "ff", "FF", "success") }
-        if body.terraformable == 1 { badge(mut v, t, "tf", "T", "success") }
-        if body.landable == 1 { badge(mut v, t, "ld", "L", "warning") }
-        if body.bio_signals > 0 { badge(mut v, t, "bio-n", "B ${body.bio_signals}", "info") }
-        if body.geo_signals > 0 { badge(mut v, t, "geo-n", "G ${body.geo_signals}", "warning") }
+        if body.discovered_by_me == 1 || body.was_discovered == 0 { badge_for(mut v, t, "fd", "FD", "warning", s.fonts_ready) }
+        if body.mapped_by_me == 1 && body.was_mapped == 0 { badge_for(mut v, t, "fm", "FM", "info", s.fonts_ready) }
+        if body.was_footfalled == 0 && body.landable == 1 { badge_for(mut v, t, "ff", "FF", "success", s.fonts_ready) }
+        if body.terraformable == 1 { badge_for(mut v, t, "tf", "T", "success", s.fonts_ready) }
+        if body.landable == 1 { badge_for(mut v, t, "ld", "L", "warning", s.fonts_ready) }
+        if body.bio_signals > 0 {
+            draw_icon(mut v, s, "bio-icon", "leaf", 12.0)
+            badge_for(mut v, t, "bio-n", "B ${body.bio_signals}", "info", s.fonts_ready)
+        }
+        if body.geo_signals > 0 {
+            draw_icon(mut v, s, "geo-icon", "mountain", 12.0)
+            badge_for(mut v, t, "geo-n", "G ${body.geo_signals}", "warning", s.fonts_ready)
+        }
+        if body.mapped_by_me == 1 {
+            draw_icon(mut v, s, "mapped-icon", "map", 12.0)
+        } else if (body.scan_type ?? "") != "" {
+            draw_icon(mut v, s, "scanned-icon", "circle-check", 12.0)
+        } else {
+            draw_icon(mut v, s, "unscanned-icon", "circle", 12.0)
+        }
     }
 }
 
@@ -114,7 +158,8 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
     let panel = v.style(carbon_panel(t))
     v.col("explorer", ui.Box { h: .Fill, gap: 8.0 }) { mut v =>
         v.row("search-row", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            section(mut v, t, "search-label", "SYSTEM")
+            draw_icon(mut v, s, "search-icon", "search", 16.0)
+            section_for(mut v, t, "search-label", "SYSTEM", s.fonts_ready)
             v.field("search", "System", s.search.clone(), ui.FieldSpec {}, { move text => .Search(text) })
             if s.active_system_id != 0 {
                 carbon_btn(mut v, t, "active-sys", "Active", s.follow_active, .JumpActive)
@@ -140,10 +185,11 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             ink(mut v, t, "spoiler-note", "Spoiler-free active — unvisited bodies hidden", true)
         }
         v.row("summary", ui.Box { gap: 16.0, style: panel }) { mut v =>
-            ink(mut v, t, "sys", if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }, false)
-            ink(mut v, t, "region", s.region_name.clone(), true)
-            ink(mut v, t, "bodies", "Bodies ${s.body_count}", true)
-            ink(mut v, t, "value", "${s.system_value} CR", true)
+            ink_for(mut v, t, "sys", if s.system_name.is_empty() { "No system" } else { s.system_name.clone() }, false, s.fonts_ready)
+            ink_for(mut v, t, "region", s.region_name.clone(), true, s.fonts_ready)
+            draw_icon(mut v, s, "star-count-icon", "star", 14.0)
+            ink_mono(mut v, t, "bodies", "Bodies ${s.body_count}", s.fonts_ready)
+            ink_mono(mut v, t, "value", "${s.system_value} CR", s.fonts_ready)
             if s.edsm_status != "disabled" && s.edsm_status != "idle" {
                 ink(mut v, t, "edsm-bodies", "EDSM ${s.edsm_body_count}", true)
                 ink(mut v, t, "edsm-cr", "EDSM ${s.edsm_value} CR", true)
@@ -179,23 +225,23 @@ fn draw_explorer(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
                 if selected_body(s) is .Some(body) {
                     ink(mut v, t, "bname", body.name.clone(), false)
                     if (body.scan_type ?? "") == "EDSM" { badge(mut v, t, "edsm-detail", "EDSM", "info") }
-                    draw_body_badges(body, mut v, t)
+                    draw_body_badges(s, body, mut v, t)
                     ink(mut v, t, "class", "${body.sub_type ?? body.body_type.clone()}", true)
-                    ink(mut v, t, "mass", "Mass ${body.mass ?? 0.0}", true)
-                    ink(mut v, t, "grav", "Gravity ${body.gravity ?? 0.0} g", true)
-                    ink(mut v, t, "temp", "Temp ${body.temperature ?? 0.0} K", true)
-                    ink(mut v, t, "atmo", "Atmosphere ${body.atmosphere_type ?? ""}", true)
-                    ink(mut v, t, "volc", "Volcanism ${body.volcanism ?? ""}", true)
-                    ink(mut v, t, "dist", "Distance ${body.distance_ls ?? 0.0} ls", true)
-                    ink(mut v, t, "scan", "Scan ${body.scan_type ?? ""}", true)
+                    ink_mono(mut v, t, "mass", "Mass ${body.mass ?? 0.0}", s.fonts_ready)
+                    ink_mono(mut v, t, "grav", "Gravity ${body.gravity ?? 0.0} g", s.fonts_ready)
+                    ink_mono(mut v, t, "temp", "Temp ${body.temperature ?? 0.0} K", s.fonts_ready)
+                    ink_for(mut v, t, "atmo", "Atmosphere ${body.atmosphere_type ?? ""}", true, s.fonts_ready)
+                    ink_for(mut v, t, "volc", "Volcanism ${body.volcanism ?? ""}", true, s.fonts_ready)
+                    ink_mono(mut v, t, "dist", "Distance ${body.distance_ls ?? 0.0} ls", s.fonts_ready)
+                    ink_for(mut v, t, "scan", "Scan ${body.scan_type ?? ""}", true, s.fonts_ready)
                     let sub = body.sub_type ?? body.body_type.clone()
                     let fss = estimate_fss_value(sub.clone(), body.terraformable == 1, body.body_type.clone())
                     let dss = estimate_dss_value(sub.clone(), body.terraformable == 1, body.body_type.clone())
                     let bonus = if body.terraformable == 1 { terraform_bonus(sub) } else { 0 }
-                    ink(mut v, t, "fss", "FSS ${fss} CR", true)
-                    ink(mut v, t, "dss", "DSS ${dss} CR", true)
-                    ink(mut v, t, "bonus", "Bonus ${bonus} CR", true)
-                    ink(mut v, t, "stored", "Scan value ${body.scan_value} CR", true)
+                    ink_mono(mut v, t, "fss", "FSS ${fss} CR", s.fonts_ready)
+                    ink_mono(mut v, t, "dss", "DSS ${dss} CR", s.fonts_ready)
+                    ink_mono(mut v, t, "bonus", "Bonus ${bonus} CR", s.fonts_ready)
+                    ink_mono(mut v, t, "stored", "Scan value ${body.scan_value} CR", s.fonts_ready)
                 } else {
                     ink(mut v, t, "nobody", "Select a body", true)
                 }
@@ -235,9 +281,9 @@ fn draw_history(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             while i < at.end && i < s.history.len() {
                 let row = s.history[i]
                 v.row_ix(i, ui.Box { gap: 8.0, h: .Fixed { pt: 32.0 } }) { mut v =>
-                    ink(mut v, t, "ht", row.timestamp.clone(), true)
-                    ink(mut v, t, "hn", row.name.clone(), false)
-                    ink(mut v, t, "hd", "${row.jump_distance ?? 0.0} Ly", true)
+                    ink_mono(mut v, t, "ht", row.timestamp.clone(), s.fonts_ready)
+                    ink_for(mut v, t, "hn", row.name.clone(), false, s.fonts_ready)
+                    ink_mono(mut v, t, "hd", "${row.jump_distance ?? 0.0} Ly", s.fonts_ready)
                     if s.edsm_enabled && row.name == s.system_name && s.edsm_value > 0 {
                         ink(mut v, t, "he", "EDSM ${s.edsm_value} CR", true)
                     }
@@ -330,27 +376,27 @@ fn draw_stats(s: UiState, mut v: ui.View<Msg>, t: CarbonTheme) {
             v.row("kpis", ui.Box { gap: 8.0 }) { mut v =>
                 v.col("k1", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "ks", "SYSTEMS")
-                    ink(mut v, t, "kv", "${s.stats.systems}", false)
+                    ink_mono(mut v, t, "kv", "${s.stats.systems}", s.fonts_ready)
                 }
                 v.col("k2", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "kj", "JUMPS")
-                    ink(mut v, t, "kjv", "${s.stats.jumps}", false)
+                    ink_mono(mut v, t, "kjv", "${s.stats.jumps}", s.fonts_ready)
                 }
                 v.col("k3", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "kd", "DISTANCE")
-                    ink(mut v, t, "kdv", "${s.stats.distance_ly} Ly", false)
+                    ink_mono(mut v, t, "kdv", "${s.stats.distance_ly} Ly", s.fonts_ready)
                 }
                 v.col("k4", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "kb", "BODIES")
-                    ink(mut v, t, "kbv", "${s.stats.bodies}", false)
+                    ink_mono(mut v, t, "kbv", "${s.stats.bodies}", s.fonts_ready)
                 }
                 v.col("k5", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "kc", "CREDITS")
-                    ink(mut v, t, "kcv", "${s.stats.credits}", false)
+                    ink_mono(mut v, t, "kcv", "${s.stats.credits}", s.fonts_ready)
                 }
                 v.col("k6", ui.Box { style: panel, gap: 4.0 }) { mut v =>
                     section(mut v, t, "ko", "BIOLOGICALS")
-                    ink(mut v, t, "kov", "${s.stats.biologicals}", false)
+                    ink_mono(mut v, t, "kov", "${s.stats.biologicals}", s.fonts_ready)
                 }
             }
             let panel2 = v.style(carbon_panel(t))
@@ -503,9 +549,9 @@ pub fn draw(s: UiState, mut v: ui.View<Msg>) {
     v.col("root", ui.Box { h: .Fill, gap: 0.0, style: root }) { mut v =>
         draw_header(s, mut v, t)
         if !s.live_session {
-            let notice = v.style(carbon_notice(t))
+            let notice = v.style(carbon_notice_for(t, s.fonts_ready))
             v.col("live-banner", ui.Box { style: notice }) { mut v =>
-                let st = v.style(carbon_text(t, false))
+                let st = v.style(carbon_text_for(t, false, s.fonts_ready))
                 v.text("live-note", "Live SQLite and journal session: galnetops.main --ui", st)
             }
         }

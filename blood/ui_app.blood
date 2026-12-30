@@ -395,10 +395,10 @@ fn reload_selected(mut s: UiState) needs { sql.Db } fails { sql.Error } {
 /// session is `launch_ui`, started from `galnetops.main --ui` where `std.sys.Host`
 /// is available. Blood 0.0.28 requires a binary entry with `needs` to be `main`,
 /// and program entries must `provide` `ui.WindowHost` rather than list it in `needs`.
-pub fn ui_shell() -> u8 needs { ui.WindowHost } {
+pub fn ui_shell() -> u8 needs { ui.WindowHost, std.sys.Fs } {
     let state = UiState.blank("galnetops.db")
     state.status = "Start the wired app with galnetops.main --ui"
-    ui.app.run("GalNetOps", 1180.0, 760.0, move state, draw, on_window)
+    run_galnetops_window(move state, on_window)
 }
 
 pub fn on_window(mut s: UiState, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
@@ -430,6 +430,68 @@ fn run_ui() -> u8 needs { ui.WindowHost, std.sys.Fs, std.sys.Clock, std.sys.Env,
     let _ = swapped
     provide { sql.sqlite.Open("galnetops.db", .{}) } {
         let state = boot_state("galnetops.db")
-        ui.app.run("GalNetOps", 1180.0, 760.0, move state, draw, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
+        run_galnetops_window(move state, { mut s, move msg, mut cmds => on(mut s, move msg, mut cmds) })
     }
+}
+
+fn run_galnetops_window(move state: UiState, on: |mut UiState, move Msg, mut ui.Cmds<Msg>| -> ()) -> u8 needs { ui.WindowHost, std.sys.Fs } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let s = move state
+    if fonts_available() {
+        r.set_fonts(plex_font_set())
+        s.fonts_ready = true
+    }
+    let opened = false
+    let clean = true
+    defer { if !clean { r.abort_turn() } }
+
+    while !r.should_exit() {
+        clean = false
+        r.sh.clear()
+        r.sh.window(ui.app.MAIN, "GalNetOps", 1180.0, 760.0)
+        r.reconcile_windows()
+        if !opened {
+            if !r.is_open(ui.app.MAIN) { clean = true; return 2u8 }
+            opened = true
+        }
+        if r.is_open(ui.app.MAIN) {
+            let _ = r.with_window(ui.app.MAIN, { mut win => upload_theme_icons(mut s, mut win) })
+        }
+        let pump = r.begin_pre_shell()
+        loop {
+            match move pump {
+                .Done => {
+                    if r.is_post_route() { break }
+                    if r.check_quit_after_step() { clean = true; return 0u8 }
+                    let qp = r.maybe_queue_quit()
+                    if !(qp is .Done) {
+                        pump = move qp
+                        continue
+                    }
+                    r.reconcile_wakes()
+                    r.begin_post_route()
+                    pump = r.poll_and_begin_route()
+                },
+                .Draw { slot } => {
+                    let leased = r.take_slot(slot)
+                    if move leased is .Some(lw) {
+                        defer r.restore_slot(slot, move lw)
+                        draw(s, mut lw.session.scene.draft)
+                    }
+                    pump = r.after_draw()
+                },
+                .On { slot, msg } => {
+                    let sink = r.begin_on_any(slot)
+                    on(mut s, move msg, mut sink)
+                    pump = r.end_on_any(slot, move sink)
+                },
+                .ShellChange { .. } => {
+                    pump = .Done
+                },
+            }
+        }
+        clean = true
+    }
+    0u8
 }

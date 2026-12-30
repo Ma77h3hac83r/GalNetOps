@@ -1,0 +1,112 @@
+namespace galnetops
+
+test "IBM Plex font slots occupy user faces 16 through 22" {
+    assert ui.FACE_USER == 16u8
+    assert FONT_SANS_REGULAR == 16u8
+    assert FONT_SANS_MEDIUM == 17u8
+    assert FONT_SANS_SEMIBOLD == 18u8
+    assert FONT_SANS_BOLD == 19u8
+    assert FONT_MONO_REGULAR == 20u8
+    assert FONT_MONO_MEDIUM == 21u8
+    assert FONT_MONO_SEMIBOLD == 22u8
+    assert plex_font_weights().len() == 7
+    assert sans_face(false, "regular") == ui.FACE_REGULAR
+    assert sans_face(false, "medium") == ui.FACE_MEDIUM
+    assert sans_face(false, "semibold") == ui.FACE_SEMIBOLD
+    assert sans_face(true, "regular") == FONT_SANS_REGULAR
+    assert sans_face(true, "bold") == FONT_SANS_BOLD
+    assert mono_face(false, "regular") == ui.FACE_MONO
+    assert mono_face(true, "regular") == FONT_MONO_REGULAR
+    assert mono_face(true, "semibold") == FONT_MONO_SEMIBOLD
+}
+
+test "bundled IBM Plex files and OFL license resolve" {
+    provide { std.sys.Host } {
+        assert fonts_available()
+        let sans = plex_sans_files()
+        assert sans.len() == 4
+        for i in 0..sans.len() {
+            let path = font_path(sans[i])?
+            assert std.sys.Fs.exists(path)?
+            let bytes = std.sys.Fs.read(path)?
+            assert bytes.len() > 1000
+        }
+        let mono = plex_mono_files()
+        assert mono.len() == 3
+        for i in 0..mono.len() {
+            let path = font_path(mono[i])?
+            assert std.sys.Fs.exists(path)?
+        }
+        let ofl = resource_path("fonts", "OFL.txt")?
+        let text = std.sys.Fs.read_text(ofl)?
+        assert text.contains("SIL OPEN FONT LICENSE Version 1.1")
+        let fs = plex_font_set()
+        assert fs.len() == 7
+    }
+}
+
+test "Tabler icon registry resolves 1.5 stroke SVG assets" {
+    provide { std.sys.Host } {
+        let names = icon_registry()
+        assert names.len() == 23
+        assert icon_index("search") == 0
+        assert icon_index("missing-icon") == -1
+        assert tab_icon_name(0) == "telescope"
+        assert tab_icon_name(5) == "settings"
+        for i in 0..names.len() {
+            let path = icon_path(names[i])?
+            assert std.sys.Fs.exists(path)?
+            let svg = std.sys.Fs.read_text(path)?
+            assert svg.contains("stroke-width=\"1.5\"")
+            assert svg.contains("stroke=\"currentColor\"")
+        }
+        let license = resource_path("icons", "LICENSE")?
+        let text = std.sys.Fs.read_text(license)?
+        assert text.contains("MIT License")
+    }
+}
+
+test "theme icon rendering tints Tabler rasters for all six themes" {
+    provide { std.sys.Host } {
+        let themes = [
+            ThemeId.DeepSpace,
+            ThemeId.Daybreak,
+            ThemeId.EliteClassic,
+            ThemeId.Nebula,
+            ThemeId.Frontier,
+            ThemeId.Guardian,
+        ]
+        let raw = raster_icon("search", 32)?
+        assert raw.width == 32
+        assert raw.height == 32
+        assert icon_has_ink(raw)
+        for i in 0..themes.len() {
+            let tinted = raster_icon_tinted("search", 32, themes[i])?
+            assert icon_has_ink(tinted)
+            let sample = icon_sample_rgb(tinted)
+            assert sample is .Some(_)
+            if sample is .Some(rgb) {
+                let expect = ui.rgb_bytes(theme_icon_rgb(themes[i]))
+                assert rgb[0] == expect[0]
+                assert rgb[1] == expect[1]
+                assert rgb[2] == expect[2]
+            }
+            let theme = carbon_theme(themes[i])
+            assert theme.icon_primary == carbon_rgb(theme_icon_rgb(themes[i]))
+        }
+        let deep = raster_icon_tinted("telescope", 24, .DeepSpace)?
+        let day = raster_icon_tinted("telescope", 24, .Daybreak)?
+        assert icon_sample_rgb(deep) != icon_sample_rgb(day)
+    }
+}
+
+test "headless draw falls back when fonts and icons are unregistered" {
+    let s = UiState.blank("memory")
+    assert !s.fonts_ready
+    assert !s.icons_ready
+    assert s.icon_ids.len() == icon_registry().len()
+    assert icon_image(s, "search").is_none()
+    let w = ui.Scene.open<Msg>(256, 1180.0, 760.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+}
