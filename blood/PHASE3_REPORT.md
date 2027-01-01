@@ -68,7 +68,7 @@ Screens:
 
 ## Host limitation
 
-Blood `v0.0.29` builds the window-only Carbon shell as `galnetops.ui_main` (`galnetops.ui_main.main`), which provides `ui.WindowHost`. The SQLite-wired session is `galnetops.main --ui`, which provides Host, opens `galnetops.db`, backfills the configured journal folder, and tails the latest journal on a 2 second timer.
+Blood `v0.0.30` builds the window-only Carbon shell as `galnetops.ui_main` (`galnetops.ui_main.main`), which provides `ui.WindowHost`. The SQLite-wired session is `galnetops.main --ui`, which provides Host, opens `galnetops.db`, backfills the configured journal folder, and tails the latest journal on a 2 second timer.
 
 ## Remaining before Phase 4
 

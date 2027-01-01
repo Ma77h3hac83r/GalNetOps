@@ -84,7 +84,7 @@ Light/Dark tokens are unchanged: 0 radius, 1px borders, short labels. Action but
 
 ## Remaining items for Phase 7
 
-- Blood `v0.0.29` still builds the window-only Carbon shell (`galnetops.ui_main`) with `ui.WindowHost`. The wired session remains `galnetops.main --ui`.
+- Blood `v0.0.30` still builds the window-only Carbon shell (`galnetops.ui_main`) with `ui.WindowHost`. The wired session remains `galnetops.main --ui`.
 - Production HTTP keeps `allow_private_ips: false`. This VM's DNS sinkhole can make live EDSM/EDAstro fetches fail; Explorer then uses cache or stays empty.
 - Linux file dialogs, packaging, and CI remain open.
 - `v.canvas` body picking is still the Phase 4 button row under the map.

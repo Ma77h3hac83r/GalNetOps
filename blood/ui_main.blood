@@ -1,6 +1,6 @@
 namespace galnetops.ui_main
 
-/// Blood 0.0.29 grants this entry `ui.WindowHost` and `std.sys.Host`. The wired desktop session
+/// Blood 0.0.30 grants this entry `ui.WindowHost` and `std.sys.Host`. The wired desktop session
 /// is `galnetops.main --ui`. Program entries must `provide` `ui.WindowHost`.
 pub fn main() -> u8 {
     provide { ui.WindowHost, std.sys.Host } {

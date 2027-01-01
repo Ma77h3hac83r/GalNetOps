@@ -393,7 +393,7 @@ fn reload_selected(mut s: UiState) needs { sql.Db } fails { sql.Error } {
 
 /// Window-only Carbon shell used by `galnetops.ui_main.main`. The wired desktop
 /// session is `launch_ui`, started from `galnetops.main --ui` where `std.sys.Host`
-/// is available. Blood 0.0.29 requires a binary entry with `needs` to be `main`,
+/// is available. Blood 0.0.30 requires a binary entry with `needs` to be `main`,
 /// and program entries must `provide` `ui.WindowHost` rather than list it in `needs`.
 pub fn ui_shell() -> u8 needs { ui.WindowHost, std.sys.Fs } {
     let state = UiState.blank("galnetops.db")
